@@ -13,6 +13,7 @@
         extraPkgs =
           [
             config.packages.pre-push
+            config.packages.mcp-grafana
             # Reads one node's mempool over N2C and reports the tx-firehose
             # colours it holds. Also in systemPackages on every leios machine.
             inputs'.cardano-node-leios.packages.mempool-monitor-static
