@@ -100,16 +100,16 @@ in {
 
   # An off cluster peer in the leios backbone answer set, alongside the
   # leios1/2/3 relays tofu derives from the machines themselves.
-  a_leios_node_external = mkMultivalueA {
-    name = "leios-node.${domain}";
-    records = ["144.76.1.222"];
-    set_identifier = "leios-node-external-144-76-1-222";
-  };
-
-  aaaa_leios_node_external = mkMultivalueA {
-    type = "AAAA";
-    name = "leios-node.${domain}";
-    records = ["2a01:4f8:190:71cc::2"];
-    set_identifier = "leios-node-external-2a01-4f8-190-71cc-2";
-  };
+  # a_leios_node_external = mkMultivalueA {
+  #   name = "leios-node.${domain}";
+  #   records = ["144.76.1.222"];
+  #   set_identifier = "leios-node-external-144-76-1-222";
+  # };
+  #
+  # aaaa_leios_node_external = mkMultivalueA {
+  #   type = "AAAA";
+  #   name = "leios-node.${domain}";
+  #   records = ["2a01:4f8:190:71cc::2"];
+  #   set_identifier = "leios-node-external-2a01-4f8-190-71cc-2";
+  # };
 }
