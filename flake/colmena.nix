@@ -208,66 +208,66 @@ in
         };
 
       # Leios next-release override
-      node-leios-ng = {
-        imports = [
-          node-leios
-          {
-            cardano-parts.perNode.pkgs = let
-              next = inputs.cardano-node-leios-ng.inputs.cardano-node-leios.packages.x86_64-linux;
-            in {
-              cardano-cli = lib.mkOverride 40 next.cardano-cli;
-              cardano-node = lib.mkOverride 40 next.cardano-node;
-              cardano-submit-api = lib.mkOverride 40 next.cardano-submit-api;
-              cardano-tracer = lib.mkOverride 40 next.cardano-tracer;
-            };
-          }
+      # node-leios-ng = {
+      #   imports = [
+      #     node-leios
+      #     {
+      #       cardano-parts.perNode.pkgs = let
+      #         next = inputs.cardano-node-leios-ng.inputs.cardano-node-leios.packages.x86_64-linux;
+      #       in {
+      #         cardano-cli = lib.mkOverride 40 next.cardano-cli;
+      #         cardano-node = lib.mkOverride 40 next.cardano-node;
+      #         cardano-submit-api = lib.mkOverride 40 next.cardano-submit-api;
+      #         cardano-tracer = lib.mkOverride 40 next.cardano-tracer;
+      #       };
+      #     }
 
-          # rc-2026w48 is built from consensus main (leios-main-compat), not
-          # leios-prototype. The leios env in cardanoLibNg is shared with the
-          # w47 prototype hosts, so only the w48 deltas from upstream's musashi
-          # config are applied here; everything else, including the Forwarder
-          # backend and the LeiosKernel/LeiosPeer Debug traces, is inherited:
-          # https://github.com/input-output-hk/ouroboros-leios/commit/c09a664b5
-          #
-          # Drop this once the leios env config in iohk-nix moves to w48.
-          (nixos: {
-            services.cardano-node = {
-              # Removing keys needs the group's mkForce'd nodeConfig
-              # overridden, as extraNodeConfig can only add.
-              nodeConfig = let
-                inherit (nixos.config.cardano-parts.perNode.lib) cardanoLib;
-                inherit (nixos.config.cardano-parts.cluster.group.meta) environmentName;
-                base = cardanoLib.environments.${environmentName}.nodeConfig;
-                leiosTracers = ["Consensus.LeiosKernel" "Consensus.LeiosPeer" "LeiosFetch.Remote" "LeiosNotify.Remote"];
-              in
-                mkOverride 40 (
-                  # Ignored by w48: the LeiosDB is always SQLite and there is
-                  # no offer lead limit.
-                  removeAttrs base ["LeiosDbConfig" "LeiosMinOfferLead"]
-                  // {
-                    # Drop the prototype's unlimited maxFrequency on the leios
-                    # tracers and its LeiosNotify message silences.
-                    TraceOptions =
-                      removeAttrs base.TraceOptions [
-                        "LeiosNotify.Remote.Receive.RequestNext"
-                        "LeiosNotify.Remote.Receive.Votes"
-                        "LeiosNotify.Remote.Send.RequestNext"
-                        "LeiosNotify.Remote.Send.Votes"
-                      ]
-                      // genAttrs leiosTracers (n: removeAttrs base.TraceOptions.${n} ["maxFrequency"]);
-                  }
-                );
+      #     # rc-2026w48 is built from consensus main (leios-main-compat), not
+      #     # leios-prototype. The leios env in cardanoLibNg is shared with the
+      #     # w47 prototype hosts, so only the w48 deltas from upstream's musashi
+      #     # config are applied here; everything else, including the Forwarder
+      #     # backend and the LeiosKernel/LeiosPeer Debug traces, is inherited:
+      #     # https://github.com/input-output-hk/ouroboros-leios/commit/c09a664b5
+      #     #
+      #     # Drop this once the leios env config in iohk-nix moves to w48.
+      #     (nixos: {
+      #       services.cardano-node = {
+      #         # Removing keys needs the group's mkForce'd nodeConfig
+      #         # overridden, as extraNodeConfig can only add.
+      #         nodeConfig = let
+      #           inherit (nixos.config.cardano-parts.perNode.lib) cardanoLib;
+      #           inherit (nixos.config.cardano-parts.cluster.group.meta) environmentName;
+      #           base = cardanoLib.environments.${environmentName}.nodeConfig;
+      #           leiosTracers = ["Consensus.LeiosKernel" "Consensus.LeiosPeer" "LeiosFetch.Remote" "LeiosNotify.Remote"];
+      #         in
+      #           mkOverride 40 (
+      #             # Ignored by w48: the LeiosDB is always SQLite and there is
+      #             # no offer lead limit.
+      #             removeAttrs base ["LeiosDbConfig" "LeiosMinOfferLead"]
+      #             // {
+      #               # Drop the prototype's unlimited maxFrequency on the leios
+      #               # tracers and its LeiosNotify message silences.
+      #               TraceOptions =
+      #                 removeAttrs base.TraceOptions [
+      #                   "LeiosNotify.Remote.Receive.RequestNext"
+      #                   "LeiosNotify.Remote.Receive.Votes"
+      #                   "LeiosNotify.Remote.Send.RequestNext"
+      #                   "LeiosNotify.Remote.Send.Votes"
+      #                 ]
+      #                 // genAttrs leiosTracers (n: removeAttrs base.TraceOptions.${n} ["maxFrequency"]);
+      #             }
+      #           );
 
-              extraNodeConfig.TraceOptions = {
-                "ChainDB.AddBlockEvent.AddedToCurrentChain".detail = "DDetailed";
-                "ChainDB.AddBlockEvent.SwitchedToAFork".detail = "DDetailed";
-                "LeiosFetch.Remote".severity = "Notice";
-                "LeiosNotify.Remote".severity = "Notice";
-              };
-            };
-          })
-        ];
-      };
+      #         extraNodeConfig.TraceOptions = {
+      #           "ChainDB.AddBlockEvent.AddedToCurrentChain".detail = "DDetailed";
+      #           "ChainDB.AddBlockEvent.SwitchedToAFork".detail = "DDetailed";
+      #           "LeiosFetch.Remote".severity = "Notice";
+      #           "LeiosNotify.Remote".severity = "Notice";
+      #         };
+      #       };
+      #     })
+      #   ];
+      # };
 
       node-dijkstra = {
         services.cardano-node = {
@@ -1640,7 +1640,7 @@ in
       # Leios, all on custom leios prototype version
       # Remove `ccMon` until governance works in Dijkstra era
       leios1-bp-a-1 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (group "leios1") node-leios leiosBp ccMon leiosTrustedPeer immOnEphemeral metsukeAgent];};
-      leios1-rel-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios-ng leiosRel leiosFilesNginx (eRel ["leios2-rel-b-1" "leios3-rel-c-1"])];};
+      leios1-rel-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel leiosFilesNginx (eRel ["leios2-rel-b-1" "leios3-rel-c-1"])];};
       leios1-rel-a-2 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios2-rel-b-2" "leios3-rel-c-2"])];};
       leios1-rel-a-3 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios2-rel-b-3" "leios3-rel-c-3"])];};
       leios1-dbsync-a-1 = {
