@@ -962,6 +962,20 @@ in
           pre
         ];
       };
+
+      # Single-host test of a db-sync tag ahead of cardano-parts' pins, imported
+      # alongside dbsync-pre. Remove it and its flake input once the pins reach that tag.
+      dbsync-next = nixos: {
+        cardano-parts.perNode.pkgs = {
+          cardano-db-sync = mkForce inputs.cardano-db-sync-next.packages.x86_64-linux."cardano-db-sync:exe:cardano-db-sync";
+          cardano-db-tool = mkForce inputs.cardano-db-sync-next.packages.x86_64-linux."cardano-db-tool:exe:cardano-db-tool";
+          cardano-db-sync-pkgs = mkForce {
+            inherit (nixos.config.cardano-parts.perNode.lib) cardanoLib;
+            cardanoDbSyncHaskellPackages.cardano-db-tool.components.exes.cardano-db-tool = nixos.config.cardano-parts.perNode.pkgs.cardano-db-tool;
+            schema = "${inputs.cardano-db-sync-next}/schema";
+          };
+        };
+      };
       # ogmios = {
       #   imports = [
       #     config.flake.cardano-parts.cluster.groups.default.meta.cardano-ogmios-service
@@ -1721,7 +1735,7 @@ in
       # ---------------------------------------------------------------------------------------------------------
       # Sanchonet temporary machines, for disaster recovery testing with the community
       sanchonet1-bp-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "sanchonet1") node-pre ccfg bp];};
-      sanchonet1-dbsync-a-1 = {imports = [eu-central-1 r6a-xlarge (ebs 250) (group "sanchonet1") dbsync-pre ccfg smash sanchonetSmash ccMon census submit-api];};
+      sanchonet1-dbsync-a-1 = {imports = [eu-central-1 r6a-xlarge (ebs 250) (group "sanchonet1") dbsync-pre dbsync-next ccfg smash sanchonetSmash ccMon census submit-api];};
       sanchonet1-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "sanchonet1") node-pre ccfg rel traceMp sanchoPeers ccfg];};
       # ---------------------------------------------------------------------------------------------------------
     };
