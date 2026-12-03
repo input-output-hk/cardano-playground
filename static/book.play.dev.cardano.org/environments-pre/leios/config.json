@@ -28,11 +28,7 @@
   "LeiosAdaptiveEndorsements": {
     "Enabled": true
   },
-  "LeiosDbConfig": {
-    "Backend": "SQLite"
-  },
-  "LeiosMinOfferLead": 1200,
-  "MinNodeVersion": "11.2.0.164-rc-2026w44",
+  "MinNodeVersion": "11.2.3-rc-2026w48",
   "Protocol": "Cardano",
   "RequiresNetworkMagic": "RequiresMagic",
   "ShelleyGenesisFile": "shelley-genesis.json",
@@ -82,6 +78,12 @@
     "ChainDB.AddBlockEvent.AddedBlockToVolatileDB": {
       "maxFrequency": 2.0
     },
+    "ChainDB.AddBlockEvent.AddedToCurrentChain": {
+      "detail": "DDetailed"
+    },
+    "ChainDB.AddBlockEvent.SwitchedToAFork": {
+      "detail": "DDetailed"
+    },
     "ChainDB.CopyToImmutableDBEvent.CopiedBlockToImmutableDB": {
       "maxFrequency": 2.0
     },
@@ -92,11 +94,9 @@
       "severity": "Warning"
     },
     "Consensus.LeiosKernel": {
-      "maxFrequency": 0,
       "severity": "Debug"
     },
     "Consensus.LeiosPeer": {
-      "maxFrequency": 0,
       "severity": "Debug"
     },
     "Forge.Loop": {
@@ -106,24 +106,10 @@
       "severity": "Info"
     },
     "LeiosFetch.Remote": {
-      "maxFrequency": 0,
-      "severity": "Debug"
+      "severity": "Notice"
     },
     "LeiosNotify.Remote": {
-      "maxFrequency": 0,
-      "severity": "Debug"
-    },
-    "LeiosNotify.Remote.Receive.RequestNext": {
-      "severity": "Silence"
-    },
-    "LeiosNotify.Remote.Receive.Votes": {
-      "severity": "Silence"
-    },
-    "LeiosNotify.Remote.Send.RequestNext": {
-      "severity": "Silence"
-    },
-    "LeiosNotify.Remote.Send.Votes": {
-      "severity": "Silence"
+      "severity": "Notice"
     },
     "Mempool": {
       "severity": "Info"
