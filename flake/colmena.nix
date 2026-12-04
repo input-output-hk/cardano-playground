@@ -749,6 +749,12 @@ in
 
       openFwTcp = port: {networking.firewall.allowedTCPPorts = [port];};
 
+      # Applied after the default RTS arguments; override only the allocation area.
+      nodeAllocation32m.services.cardano-node.rts_flags_override = ["-A32m"];
+
+      # Trial on leios3-rel-c-3; leios3-rel-c-2 retains the default collector.
+      nodeNonmovingGc.services.cardano-node.rts_flags_override = ["--nonmoving-gc"];
+
       nodeRamPct = ramPercent: nixos: {services.cardano-node.totalMaxHeapSizeMiB = nixos.nodeResources.memMiB * ramPercent / 100;};
 
       # Historically, this parameter could result in up to 4 times the specified amount of ram being consumed.
@@ -961,20 +967,6 @@ in
           (eRel ["dijkstra1-rel-a-1" "dijkstra2-rel-b-1" "dijkstra3-rel-c-1"])
           pre
         ];
-      };
-
-      # Single-host test of a db-sync tag ahead of cardano-parts' pins, imported
-      # alongside dbsync-pre. Remove it and its flake input once the pins reach that tag.
-      dbsync-next = nixos: {
-        cardano-parts.perNode.pkgs = {
-          cardano-db-sync = mkForce inputs.cardano-db-sync-next.packages.x86_64-linux."cardano-db-sync:exe:cardano-db-sync";
-          cardano-db-tool = mkForce inputs.cardano-db-sync-next.packages.x86_64-linux."cardano-db-tool:exe:cardano-db-tool";
-          cardano-db-sync-pkgs = mkForce {
-            inherit (nixos.config.cardano-parts.perNode.lib) cardanoLib;
-            cardanoDbSyncHaskellPackages.cardano-db-tool.components.exes.cardano-db-tool = nixos.config.cardano-parts.perNode.pkgs.cardano-db-tool;
-            schema = "${inputs.cardano-db-sync-next}/schema";
-          };
-        };
       };
       # ogmios = {
       #   imports = [
@@ -1654,7 +1646,7 @@ in
       # Leios, all on custom leios prototype version
       # Remove `ccMon` until governance works in Dijkstra era
       leios1-bp-a-1 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (group "leios1") node-leios leiosBp ccMon leiosTrustedPeer immOnEphemeral metsukeAgent];};
-      leios1-rel-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel leiosFilesNginx (eRel ["leios2-rel-b-1" "leios3-rel-c-1"])];};
+      leios1-rel-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios nodeAllocation32m leiosRel leiosFilesNginx (eRel ["leios2-rel-b-1" "leios3-rel-c-1"])];};
       leios1-rel-a-2 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios2-rel-b-2" "leios3-rel-c-2"])];};
       leios1-rel-a-3 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios2-rel-b-3" "leios3-rel-c-3"])];};
       leios1-dbsync-a-1 = {
@@ -1679,9 +1671,9 @@ in
       leios2-rel-b-3 = {imports = [eu-west-1 c6id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios2") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-3" "leios3-rel-c-3"])];};
 
       leios3-bp-c-1 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (group "leios3") node-leios leiosBp leiosTrustedPeer (lsmPath "/ephemeral/cardano-node/lsm/")];};
-      leios3-rel-c-1 = {imports = [us-east-2 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios leiosRel leiosFilesNginx (eRel ["leios1-rel-a-1" "leios2-rel-b-1"])];};
+      leios3-rel-c-1 = {imports = [us-east-2 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios nodeAllocation32m leiosRel leiosFilesNginx (eRel ["leios1-rel-a-1" "leios2-rel-b-1"])];};
       leios3-rel-c-2 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-2" "leios2-rel-b-2"])];};
-      leios3-rel-c-3 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-3" "leios2-rel-b-3"])];};
+      leios3-rel-c-3 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios nodeNonmovingGc leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-3" "leios2-rel-b-3"])];};
 
       # Dedicated firehose injection machines
       # Sydney, Australia
@@ -1735,7 +1727,7 @@ in
       # ---------------------------------------------------------------------------------------------------------
       # Sanchonet temporary machines, for disaster recovery testing with the community
       sanchonet1-bp-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "sanchonet1") node-pre ccfg bp];};
-      sanchonet1-dbsync-a-1 = {imports = [eu-central-1 r6a-xlarge (ebs 250) (group "sanchonet1") dbsync-pre dbsync-next ccfg smash sanchonetSmash ccMon census submit-api];};
+      sanchonet1-dbsync-a-1 = {imports = [eu-central-1 r6a-xlarge (ebs 250) (group "sanchonet1") dbsync-pre ccfg smash sanchonetSmash ccMon census submit-api];};
       sanchonet1-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "sanchonet1") node-pre ccfg rel traceMp sanchoPeers ccfg];};
       # ---------------------------------------------------------------------------------------------------------
     };
