@@ -45,9 +45,9 @@ bootstrap peers found in the above topology file can be reverted to by setting:
 For convenience, the guardrails script has been put on a UTxO so that it can be used as reference script in
 Treasury Withdrawal and Protocol Parameter Change proposals.
 
-- Guardrails script address:
-  - `addr_test1wr5dsxsgrclqgfpuan9uuts9wgvzdfjq6mxusddca3gzs4c57v00t`
-- Guardrails script hash:
-  - `e8d81a081e3e04243ceccbce2e05721826a640d6cdc835b8ec502857`
-- Guardrails script UTxO:
-  - `7580ee04bc844273c885a8b328bf2b33877d4ad14f004890910b5eae53bcbe31#0`
+Guardrails script address:
+- `addr_test1wr5dsxsgrclqgfpuan9uuts9wgvzdfjq6mxusddca3gzs4c57v00t`
+Guardrails script hash:
+- `e8d81a081e3e04243ceccbce2e05721826a640d6cdc835b8ec502857`
+Guardrails script UTxO:
+- `7580ee04bc844273c885a8b328bf2b33877d4ad14f004890910b5eae53bcbe31#0`
