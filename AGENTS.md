@@ -76,6 +76,8 @@ kind of work:
 - **nushell** — nushell style, best practices and gotchas; invoke before reading or writing
   `.nu` files.
 - **pr-description** — draft a PR title and description from the branch's commit diffs.
+- **respin-triage** — turn the developers' plan and a new ouroboros-leios release into the next
+  leios respin spec: brief, drift report, an evidence ledger, a drafted spec, and its rehearsal.
 
 ## Staying in sync with cardano-parts
 
