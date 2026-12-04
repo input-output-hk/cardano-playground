@@ -277,6 +277,42 @@ and signing. The CLI also supports `offline --registration-certificate-file`
 with an existing Conway or Dijkstra registration certificate, but querying the
 node avoids accidentally copying stale certificate parameters.
 
+### Using an existing registration certificate
+
+Pass `POOL_REGISTRATION_CERT` to reuse an already prepared certificate (for
+example, from the offline BLS helper). This skips certificate generation and
+its node queries. Exactly one pool must be named in `POOL_NAMES`, and the
+certificate must be a readable, nonempty plaintext file. It is used unchanged:
+
+```bash
+POOL_NAMES="leios1-bp-a-1" \
+  STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}1" \
+  ERA_CMD=dijkstra \
+  USE_SHELL_BINS=true \
+  POOL_REGISTRATION_CERT=leios1-bp-a-1-reregistration.cert \
+  SUBMIT_TX=false \
+  nix run .#job-reregister-stake-pools
+
+cardano-cli debug transaction view \
+  --tx-file leios1-bp-a-1-tx-pool-rereg.txsigned
+```
+
+This uses the spin-up workflow's existing `GENESIS_DIR`, `ENV`, `PAYMENT_KEY`,
+`TESTNET_MAGIC`, socket and encryption settings. For deployed pool secrets,
+use `STAKE_POOL_DIR=secrets/groups/leios1` instead.
+
+Review that the certificate registers the selected, already-registered pool,
+that its parameters are intended, and that the local cold/owner keys cover its
+required witnesses. The job does not independently check those certificate
+contents. It retains the usual fee-only transaction construction and funding
+selection; it does not add a new pool deposit.
+
+`USE_BLS`, `BLS_ONLY`, `BLS_PARAMS`, `BLS_SLOT` and manual pool parameter
+overrides are ignored with individual warnings when a certificate is supplied.
+No BLS signing key is needed for this step: its proof is already in the
+certificate. Set `SUBMIT_TX=true` to build, sign and submit in one run, or
+submit the reviewed signed file using the command above.
+
 ### Rotating a BLS key
 
 A BLS rotation is staged: the replacement key is registered ahead of time and
