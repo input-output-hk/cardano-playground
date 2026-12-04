@@ -752,9 +752,6 @@ in
       # Applied after the default RTS arguments; override only the allocation area.
       nodeAllocation32m.services.cardano-node.rts_flags_override = ["-A32m"];
 
-      # Trial on leios3-rel-c-3; leios3-rel-c-2 retains the default collector.
-      nodeNonmovingGc.services.cardano-node.rts_flags_override = ["--nonmoving-gc"];
-
       nodeRamPct = ramPercent: nixos: {services.cardano-node.totalMaxHeapSizeMiB = nixos.nodeResources.memMiB * ramPercent / 100;};
 
       # Historically, this parameter could result in up to 4 times the specified amount of ram being consumed.
@@ -1673,7 +1670,7 @@ in
       leios3-bp-c-1 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (group "leios3") node-leios leiosBp leiosTrustedPeer (lsmPath "/ephemeral/cardano-node/lsm/")];};
       leios3-rel-c-1 = {imports = [us-east-2 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios nodeAllocation32m leiosRel leiosFilesNginx (eRel ["leios1-rel-a-1" "leios2-rel-b-1"])];};
       leios3-rel-c-2 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-2" "leios2-rel-b-2"])];};
-      leios3-rel-c-3 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios nodeNonmovingGc leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-3" "leios2-rel-b-3"])];};
+      leios3-rel-c-3 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios3") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-3" "leios2-rel-b-3"])];};
 
       # Dedicated firehose injection machines
       # Sydney, Australia
