@@ -158,7 +158,8 @@ flake: {
           enable = true;
           package = metsukePackages.metsuke-roster;
 
-          cardanoCli = config.cardano-parts.perNode.pkgs.cardano-cli;
+          # Roster queries require the CLI from the Leios node release.
+          cardanoCli = flake.inputs.cardano-node-leios.inputs.cardano-node-leios.packages.${pkgs.stdenv.hostPlatform.system}.cardano-cli;
           era = "dijkstra";
           network.testnetMagic = environment.peerSnapshot.NetworkMagic;
 
