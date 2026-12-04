@@ -330,7 +330,7 @@ vi -d \
 # )
 #
 # for i in $(seq 1 "$NUM_CC_KEYS"); do
-#   echo "Submitting the CC$i vote for the Dijkstra hard fork..."
+#   echo "Submitting the CC$i vote for the pparams update..."
 #   DECISION=yes \
 #     ROLE=cc \
 #     VOTE_KEY="$CC_DIR/cc-$i-hot" \
@@ -339,28 +339,28 @@ vi -d \
 #   echo
 # done
 #
-# echo "Submitting the drep-0 vote for the Dijkstra hard fork..."
+# echo "Submitting the drep-0 vote for the pparams update..."
 #   DECISION=yes \
 #   ROLE=drep \
 #   VOTE_KEY="$DREP_DIR/drep-0" \
 #   nix run .#job-submit-vote
 # wait-for-mempool
 #
-# echo "Submitting the pool 1 vote for the Dijkstra hard fork..."
+# echo "Submitting the pool 1 vote for the pparams update..."
 # DECISION=yes \
 #   ROLE=spo \
 #   VOTE_KEY="$GENESIS_DIR/groups/${ENV}1/no-deploy/${ENV}1-bp-a-1-cold" \
 #   nix run .#job-submit-vote
 # wait-for-mempool
 #
-# echo "Submitting the pool 2 vote for the Dijkstra hard fork..."
+# echo "Submitting the pool 2 vote for the pparams update..."
 # DECISION=yes \
 #   ROLE=spo \
 #   VOTE_KEY="$GENESIS_DIR/groups/${ENV}2/no-deploy/${ENV}2-bp-b-1-cold" \
 #   nix run .#job-submit-vote
 # wait-for-mempool
 #
-# echo "Submitting the pool 3 vote for the Dijkstra hard fork..."
+# echo "Submitting the pool 3 vote for the pparams update..."
 # DECISION=yes \
 #   ROLE=spo \
 #   VOTE_KEY="$GENESIS_DIR/groups/${ENV}3/no-deploy/${ENV}3-bp-c-1-cold" \
@@ -369,7 +369,7 @@ vi -d \
 #
 # # Let a few blocks forge and then obtain slotsToEpochEnd from `cardano-cli latest query tip`
 # # Start 1m before epoch 1
-# echo "Synthesize blocks until just before the Dijkstra hard fork ratifies, epoch 3"
+# echo "Synthesize blocks until just before the pparams update ratifies, epoch 3"
 # synth-slots $((16460 - 60))
 # run-node-faketime "$(date -u -d "$START_TIME + 6 hours - 1 minute" "+%Y-%m-%dT%H:%M:%SZ")"
 #
