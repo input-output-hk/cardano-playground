@@ -476,60 +476,32 @@ icdiff \
 #   ERA_CMD="dijkstra" \
 #   nix run .#job-create-stake-pool-bls-keys
 # 
-# # # Bug in rc-2026w49 prevents this from working
-# # POOL_NAMES="${ENV}1-bp-a-1" \
-# #   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}1" \
-# #   ERA_CMD="dijkstra" \
-# #   USE_BLS="true" \
-# #   BLS_ONLY="true" \
-# #   SUBMIT_TX="false" \
-# #   nix run .#job-reregister-stake-pools
-# 
-# cardano-cli dijkstra stake-pool bls-registration-certificate offline \
-#   --registration-certificate-file leios1-bp-a-1-registration.cert \
-#   --bls-signing-key-file workbench/custom/groups/leios1/deploy/leios1-bp-a-1-bls.skey \
-#   --out-file leios1-bp-a-1-reregistration.cert
-# 
-# cardano-cli dijkstra stake-pool bls-registration-certificate offline \
-#   --registration-certificate-file leios2-bp-b-1-registration.cert \
-#   --bls-signing-key-file workbench/custom/groups/leios2/deploy/leios2-bp-b-1-bls.skey \
-#   --out-file leios2-bp-b-1-reregistration.cert
-# 
-# cardano-cli dijkstra stake-pool bls-registration-certificate offline \
-#   --registration-certificate-file leios3-bp-c-1-registration.cert \
-#   --bls-signing-key-file workbench/custom/groups/leios3/deploy/leios3-bp-c-1-bls.skey \
-#   --out-file leios3-bp-c-1-reregistration.cert
-# 
-# POOL_NAMES=leios1-bp-a-1 \
+# # This works as of rc-2026w49a
+# POOL_NAMES="${ENV}1-bp-a-1" \
 #   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}1" \
-#   ERA_CMD=dijkstra \
-#   POOL_REGISTRATION_CERT=leios1-bp-a-1-reregistration.cert \
-#   SUBMIT_TX=true \
+#   ERA_CMD="dijkstra" \
+#   USE_BLS="true" \
+#   BLS_ONLY="true" \
+#   SUBMIT_TX="true" \
 #   nix run .#job-reregister-stake-pools
-# wait-for-mempool
 # 
-# POOL_NAMES=leios2-bp-b-1 \
+# POOL_NAMES="${ENV}2-bp-b-1" \
 #   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}2" \
-#   ERA_CMD=dijkstra \
-#   POOL_REGISTRATION_CERT=leios2-bp-b-1-reregistration.cert \
-#   SUBMIT_TX=true \
+#   ERA_CMD="dijkstra" \
+#   USE_BLS="true" \
+#   BLS_ONLY="true" \
+#   SUBMIT_TX="true" \
 #   nix run .#job-reregister-stake-pools
-# wait-for-mempool
 # 
-# POOL_NAMES=leios3-bp-c-1 \
+# POOL_NAMES="${ENV}3-bp-c-1" \
 #   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}3" \
-#   ERA_CMD=dijkstra \
-#   POOL_REGISTRATION_CERT=leios3-bp-c-1-reregistration.cert \
-#   SUBMIT_TX=true \
+#   ERA_CMD="dijkstra" \
+#   USE_BLS="true" \
+#   BLS_ONLY="true" \
+#   SUBMIT_TX="true" \
 #   nix run .#job-reregister-stake-pools
-# wait-for-mempool
 # 
-# Fill the faucet and centrifuge while still in van Rossem as once in Dijkstra
-# Tx construction and submission tools are not yet available, and if Leios
-# activates, db-synthesizer will cease to function.
-#
 # Faucet:
-#
 FAUCET_MNEMONIC=$(just sops-decrypt-binary secrets/envs/"$ENV"/utxo-keys/faucet.mnemonic)
 FAUCET_ADDR=$(just sops-decrypt-binary secrets/envs/"$ENV"/utxo-keys/faucet.addr)
 UTXO_NUM="10000"
@@ -591,222 +563,72 @@ cardano-cli query utxo --whole-utxo \
     'to_entries | map(select(.value.value.lovelace == $faucetDeleg)) | length'
 rm ./*.txsigned
 
-## Centrifuge
-##
-#CENTRIFUGE_ADDR=$(just sops-decrypt-binary secrets/groups/leios1/deploy/leios1-centrifuge-a-1-fund.addr)
-#ln -sf "$(realpath workbench/custom/rundir/node.socket)" /tmp/cardano-node.sock
-#export CARDANO_NODE_SOCKET_PATH="/tmp/cardano-node.sock"
-#NOMENU=true scripts/playground/fund-centrifuge.nu send-funds \
-#  --funding-address-secret "$PAYMENT_KEY.addr" \
-#  --funding-signing-key-secret "$PAYMENT_KEY.skey" \
-#  --destination-address-secret <(echo "$CENTRIFUGE_ADDR") \
-#  --testnet-magic "$TESTNET_MAGIC" \
-#  --utxo-count 50000 \
-#  --utxo-lovelace 10000000000
-#
-#cardano-cli query utxo --address "$CENTRIFUGE_ADDR" | jq length
-#
-# In epoch 2, submit a Dijkstra hard fork:
-# For w36 respin, submitted at block:
+# Centrifuge
+CENTRIFUGE_ADDR=$(just sops-decrypt-binary secrets/groups/leios1/deploy/leios1-centrifuge-a-1-fund.addr)
+ln -sf "$(realpath workbench/custom/rundir/node.socket)" /tmp/cardano-node.sock
+export CARDANO_NODE_SOCKET_PATH="/tmp/cardano-node.sock"
+NOMENU=true scripts/playground/fund-centrifuge.nu send-funds \
+  --funding-address-secret "$PAYMENT_KEY.addr" \
+  --funding-signing-key-secret "$PAYMENT_KEY.skey" \
+  --destination-address-secret <(echo "$CENTRIFUGE_ADDR") \
+  --testnet-magic "$TESTNET_MAGIC" \
+  --utxo-count 50000 \
+  --utxo-lovelace 10000000000
+
+cardano-cli query utxo --address "$CENTRIFUGE_ADDR" | jq length
+
+# Firehose
+scripts/playground/firehose-funds.nu fund \
+  secrets/groups/leiosfire5/deploy/leiosfire5-edge-e-1-firehose-fund \
+  --environment leios \
+  --lovelace 30000000000000 \
+  --utxo-count 50 \
+  --submit
+
+scripts/playground/firehose-funds.nu fund \
+  secrets/groups/leiosfire8/deploy/leiosfire8-edge-h-1-firehose-fund \
+  --environment leios \
+  --lovelace 30000000000000 \
+  --utxo-count 50 \
+  --submit
+
+scripts/playground/firehose-funds.nu fund \
+  secrets/groups/leiosfire9/deploy/leiosfire9-edge-i-1-firehose-fund \
+  --environment leios \
+  --lovelace 30000000000000 \
+  --utxo-count 50 \
+  --submit
+
+# Note the current point of the chain and log time; take a backup if desired.
 # ❯ cardano-cli query tip
 # {
-#     "block": 2220,
-#     "epoch": 2,
-#     "era": "Conway",
-#     "hash": "990d69b28e0391692d737939f5ff229cd0ca1340da1c7c09d18ab144a2deb96d",
-#     "slot": 45471,
-#     "slotInEpoch": 2271,
-#     "slotsToEpochEnd": 19329,
-#     "syncProgress": "16.79"
+#     "block": 7523,
+#     "epoch": 7,
+#     "era": "Dijkstra",
+#     "hash": "172f76470f90cfe7eecde1542492aa5e9e6e4c269a8a282e7995aaf15a2e6ee2",
+#     "slot": 151212,
+#     "slotInEpoch": 12,
+#     "slotsToEpochEnd": 21588,
+#     "syncProgress": "54.97"
 # }
-# echo "Submitting a Dijkstra hard fork action..."
-# PROPOSAL_ARGS=("--protocol-major-version" "12" "--protocol-minor-version" "0")
-# ACTION="create-hardfork" \
-#   STAKE_KEY="$GENESIS_DIR/groups/${ENV}1/no-deploy/${ENV}1-bp-a-1-owner-stake" \
-#   nix run .#job-submit-gov-action -- "${PROPOSAL_ARGS[@]}"
-# wait-for-mempool
-# 
-# export ACTION_TX_ID=$(
-#   cardano-cli latest query gov-state --testnet-magic "$TESTNET_MAGIC" \
-#     | jq -r '.proposals | map(select(.proposalProcedure.govAction.tag == "HardForkInitiation")) | .[0].actionId.txId'
-# )
-# 
-# for i in $(seq 1 "$NUM_CC_KEYS"); do
-#   echo "Submitting the CC$i vote for the Dijkstra hard fork..."
-#   DECISION=yes \
-#     ROLE=cc \
-#     VOTE_KEY="$CC_DIR/cc-$i-hot" \
-#     nix run .#job-submit-vote
-#   wait-for-mempool
-#   echo
-# done
-# 
-# echo "Submitting the drep-0 vote for the Dijkstra hard fork..."
-#   DECISION=yes \
-#   ROLE=drep \
-#   VOTE_KEY="$DREP_DIR/drep-0" \
-#   nix run .#job-submit-vote
-# wait-for-mempool
-# 
-# echo "Submitting the pool 1 vote for the Dijkstra hard fork..."
-# DECISION=yes \
-#   ROLE=spo \
-#   VOTE_KEY="$GENESIS_DIR/groups/${ENV}1/no-deploy/${ENV}1-bp-a-1-cold" \
-#   nix run .#job-submit-vote
-# wait-for-mempool
-# 
-# echo "Submitting the pool 2 vote for the Dijkstra hard fork..."
-# DECISION=yes \
-#   ROLE=spo \
-#   VOTE_KEY="$GENESIS_DIR/groups/${ENV}2/no-deploy/${ENV}2-bp-b-1-cold" \
-#   nix run .#job-submit-vote
-# wait-for-mempool
-# 
-# echo "Submitting the pool 3 vote for the Dijkstra hard fork..."
-# DECISION=yes \
-#   ROLE=spo \
-#   VOTE_KEY="$GENESIS_DIR/groups/${ENV}3/no-deploy/${ENV}3-bp-c-1-cold" \
-#   nix run .#job-submit-vote
-# wait-for-mempool
-# 
-# # Let a few blocks forge and then obtain slotsToEpochEnd from `cardano-cli latest query tip`
-# # Start 1m before epoch 3
-# echo "Synthesize blocks until just before the Dijkstra hard fork ratifies, epoch 3"
-# synth-slots $((18928 - 60))
-# run-node-faketime "$(date -u -d "$START_TIME + 18 hours - 1 minute" "+%Y-%m-%dT%H:%M:%SZ")"
-# 
-# # After the epoch rollover into epoch 3, verify the Dijkstra hard fork has ratified:
-# cardano-cli latest query gov-state | jq '.futurePParams.contents.protocolVersion'
-# 
-# # Example output:
-# # {
-# #   "major": 12,
-# #   "minor": 0
-# # }
-# 
-# # Let a few blocks forge and then obtain slotsToEpochEnd from `cardano-cli latest query tip`
-# # Start 1m before epoch 4
-# echo "Synthesize blocks until just before the Dijkstra hard fork enacts, epoch 4"
-# synth-slots $((21008 - 60))
-# run-node-faketime "$(date -u -d "$START_TIME + 24 hours - 1 minute" "+%Y-%m-%dT%H:%M:%SZ")"
-# 
-# # After the epoch rollover into epoch 4, verify the Dijkstra hard fork has enacted:
-# cardano-cli query protocol-parameters | jq .protocolVersion
-# 
-# # Example output:
-# # {
-# #   "major": 12,
-# #   "minor": 0
-# # }
-# 
-# # Now switch back into leios w36 cardano-cli for dijkstra support
-# . scripts/playground/leios-pin.sh
-# 
-# # Reregister the pools with BLS keys
-# # First back up the pool state and ledger state to compare before making modifications
-# cardano-cli query pool-state --all-stake-pools > pool-state.json
-# cardano-cli query ledger-state > ledger-state.json
-# 
-# # Then generate BLS keys for the pools
-# POOL_NAMES="leios1-bp-a-1" \
-#   ERA_CMD=dijkstra \
-#   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}1" \
-#   nix run .#job-create-stake-pool-bls-keys
-# 
-# POOL_NAMES="leios2-bp-b-1" \
-#   ERA_CMD=dijkstra \
-#   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}2" \
-#   nix run .#job-create-stake-pool-bls-keys
-# 
-# POOL_NAMES="leios3-bp-c-1" \
-#   ERA_CMD=dijkstra \
-#   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}3" \
-#   nix run .#job-create-stake-pool-bls-keys
-# 
-# # # And finally, re-register the pools with the BLS keys
-# # POOL_NAMES="leios1-bp-a-1" \
-# #   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}1" \
-# #   ERA_CMD=dijkstra \
-# #   USE_BLS=true \
-# #   SUBMIT_TX=true \
-# #   nix run .#job-reregister-stake-pools
-# # wait-for-mempool
-# # 
-# # POOL_NAMES="leios2-bp-b-1" \
-# #   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}2" \
-# #   ERA_CMD=dijkstra \
-# #   USE_BLS=true \
-# #   SUBMIT_TX=true \
-# #   nix run .#job-reregister-stake-pools
-# # wait-for-mempool
-# # 
-# # POOL_NAMES="leios3-bp-c-1" \
-# #   STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}3" \
-# #   ERA_CMD=dijkstra \
-# #   USE_BLS=true \
-# #   SUBMIT_TX=true \
-# #   nix run .#job-reregister-stake-pools
-# # wait-for-mempool
-# 
-# # Check for futurePoolParams and that it includes a spsLeiosKey struct
-# cardano-cli query pool-state --all-stake-pools
-# 
-# # Let a few blocks forge and then obtain slotsToEpochEnd from `cardano-cli latest query tip`
-# # Start 1m before epoch 5
-# echo "Synthesize blocks until just before the BLS keys take effect, epoch 5"
-# synth-slots $((20941 - 60))
-# run-node-faketime "$(date -u -d "$START_TIME + 30 hours - 1 minute" "+%Y-%m-%dT%H:%M:%SZ")"
-# 
-# # Check that spsLeiosKey has been incorporated into the pools
-# # This should now be "Mark" stake snapshot with BLS keys present
-# cardano-cli query pool-state --all-stake-pools
-# 
-# # Let a few blocks forge and then obtain slotsToEpochEnd from `cardano-cli latest query tip`
-# # Start 1m before epoch 6
-# echo "Synthesize blocks until just before the BLS keys get the set stake snapshot, epoch 6"
-# synth-slots $((13862 - 60))
-# run-node-faketime "$(date -u -d "$START_TIME + 36 hours - 1 minute" "+%Y-%m-%dT%H:%M:%SZ")"
-# 
-# # This should now be "Set" stake snapshot with BLS keys present
-# # Let a few blocks forge and then obtain slotsToEpochEnd from `cardano-cli latest query tip`
-# # Start 1m before epoch 7
-# echo "Synthesize blocks until just before the BLS keys get the go stake snapshot, epoch 7"
-# synth-slots $((21529 - 60))
-# run-node-faketime "$(date -u -d "$START_TIME + 42 hours - 1 minute" "+%Y-%m-%dT%H:%M:%SZ")"
-# 
-# # This should now be "Go" stake snapshot with BLS keys present
-# # BLS keys should now be active for Leios (as of "Set" snapshot)
-# 
-# # Note the current point of the chain and log time; take a backup if desired.
-# # ❯ cardano-cli query tip
-# # {
-# #     "block": 7523,
-# #     "epoch": 7,
-# #     "era": "Dijkstra",
-# #     "hash": "172f76470f90cfe7eecde1542492aa5e9e6e4c269a8a282e7995aaf15a2e6ee2",
-# #     "slot": 151212,
-# #     "slotInEpoch": 12,
-# #     "slotsToEpochEnd": 21588,
-# #     "syncProgress": "54.97"
-# # }
-# #
-# # 2026-09-08 18:00:22.0015Z
-# 
-# # Calculate the required slots to reach realtime and project slightly forward,
-# # where the first time is the target and the second time is the last log stamp
-# # above:
-# echo $(( $(date -u -d '2026-09-10 06:00:00Z' +%s) - $(date -u -d '2026-09-08 18:00:22Z' +%s) ))
-# 129578
-# 
-# echo "Synthesize blocks until the just ahead of realtime target"
-# synth-slots 129578
-# 
-# # Give it a start to verify it is working at the target time:
-# run-node-faketime "2026-09-10T06:00:00Z"
-# 
-# # Or, alternatively, continue playing the chain at an accelerated rate (100x in this example)
-# # until the chain is a bit ahead of realtime to allow for seamless transfer.
-# #
-# # The datetime provided in the command is the timepoint your want to start
-# # accelerated forging.
-# faketime-fast-at "2026-09-08T18:00:22Z" "100"
+#
+# 2026-09-08 18:00:22.0015Z
+
+# Calculate the required slots to reach realtime and project slightly forward,
+# where the first time is the target and the second time is the last log stamp
+# above:
+echo $(( $(date -u -d '2026-09-10 06:00:00Z' +%s) - $(date -u -d '2026-09-08 18:00:22Z' +%s) ))
+129578
+
+echo "Synthesize blocks until the just ahead of realtime target"
+synth-slots 129578
+
+# Give it a start to verify it is working at the target time:
+run-node-faketime "2026-09-10T06:00:00Z"
+
+# Or, alternatively, continue playing the chain at an accelerated rate (100x in this example)
+# until the chain is a bit ahead of realtime to allow for seamless transfer.
+#
+# The datetime provided in the command is the timepoint your want to start
+# accelerated forging.
+faketime-fast-at "2026-09-08T18:00:22Z" "100"
