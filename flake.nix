@@ -34,7 +34,7 @@
     };
 
     cardano-node-leios-bench.url = "github:IntersectMBO/cardano-node/jl/leios-w45";
-    cardano-db-sync-leios.url = "github:IntersectMBO/cardano-db-sync/jl/leios-w49";
+    cardano-db-sync-leios.url = "github:IntersectMBO/cardano-db-sync/leios-w49";
     cardano-db-sync-dijkstra.url = "github:IntersectMBO/cardano-db-sync/dijkstra-0-0";
     metsuke.url = "github:input-output-hk/metsuke/mf/server-metrics";
     metsuke-client.url = "github:input-output-hk/metsuke/client-v0.2.1";
