@@ -601,10 +601,10 @@ in
         };
       };
 
-      # metsukeAgent.imports = [
-      #   inputs.metsuke.nixosModules.metsuke
-      #   nixosModules.profile-metsuke-agent
-      # ];
+      metsukeAgent.imports = [
+        inputs.metsuke.nixosModules.metsuke
+        nixosModules.profile-metsuke-agent
+      ];
 
       leiosCentrifuge.imports = [
         nixosModules.cardano-tx-centrifuge
@@ -1642,7 +1642,7 @@ in
       # ---------------------------------------------------------------------------------------------------------
       # Leios, all on custom leios prototype version
       # Remove `ccMon` until governance works in Dijkstra era
-      leios1-bp-a-1 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (group "leios1") node-leios leiosBp ccMon leiosTrustedPeer];};
+      leios1-bp-a-1 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (group "leios1") node-leios leiosBp ccMon leiosTrustedPeer metsukeAgent];};
       leios1-rel-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios nodeAllocation32m leiosRel leiosFilesNginx (eRel ["leios2-rel-b-1" "leios3-rel-c-1"])];};
       leios1-rel-a-2 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios2-rel-b-2" "leios3-rel-c-2"])];};
       leios1-rel-a-3 = {imports = [eu-central-1 c8id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios1") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios2-rel-b-3" "leios3-rel-c-3"])];};
