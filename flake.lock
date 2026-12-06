@@ -6963,11 +6963,11 @@
         "utils": "utils_2"
       },
       "locked": {
-        "lastModified": 1796400434,
-        "narHash": "sha256-rqn9lnHJKBPdSh0Nf+JXiuUi4EcHeCiFOojmNGiVorE=",
+        "lastModified": 1796551625,
+        "narHash": "sha256-nm1QuQHqQuHRI88nCckJ86voHrWFjr2U5eft6Vm0h0M=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "9d8b95418e10e0e9959f7104774d3c0800459ff9",
+        "rev": "c4ddd67bdd67b20e1992bb20a57fdc25d7bded3b",
         "type": "github"
       },
       "original": {
@@ -7044,16 +7044,16 @@
     "cardano-db-sync-schema": {
       "flake": false,
       "locked": {
-        "lastModified": 1793316365,
-        "narHash": "sha256-NubTlM201oSu16aGsWr6jNl/CGBD3xl9Lvd+A31QwxU=",
+        "lastModified": 1795724828,
+        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "ccb9c0f4f6168593ec8d8568a6358dbac84d2045",
+        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.8.0.0",
+        "ref": "13.9.0.0",
         "repo": "cardano-db-sync",
         "type": "github"
       }
@@ -7214,16 +7214,16 @@
     "cardano-db-sync-service": {
       "flake": false,
       "locked": {
-        "lastModified": 1793316365,
-        "narHash": "sha256-NubTlM201oSu16aGsWr6jNl/CGBD3xl9Lvd+A31QwxU=",
+        "lastModified": 1795724828,
+        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "ccb9c0f4f6168593ec8d8568a6358dbac84d2045",
+        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.8.0.0",
+        "ref": "13.9.0.0",
         "repo": "cardano-db-sync",
         "type": "github"
       }
@@ -8952,11 +8952,11 @@
         "treefmt-nix": "treefmt-nix_25"
       },
       "locked": {
-        "lastModified": 1796452900,
-        "narHash": "sha256-we1ySlNUSfvYIwfUQSPZ/139DLR3ZjRN9spSEB/PXk8=",
+        "lastModified": 1796575174,
+        "narHash": "sha256-VBmKO30pIZIAjqsaYYJSOI1UcSoB+ugZbo9+qwd1CGc=",
         "owner": "input-output-hk",
         "repo": "cardano-parts",
-        "rev": "cc5e4521ebf6a9f71b4192097a32d0d3aa49c309",
+        "rev": "ce4cdb8b199d8f75cbdcc709f6643012ba515d88",
         "type": "github"
       },
       "original": {
