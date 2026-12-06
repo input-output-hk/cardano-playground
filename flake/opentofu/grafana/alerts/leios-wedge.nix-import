@@ -1,5 +1,5 @@
 let
-  stalledFor = "75m";
+  stalledFor = "135m";
 
   wedgeWindow = "30m";
   wedgeFor = "5m";
@@ -21,7 +21,7 @@ in {
       labels.severity = "page";
       annotations = {
         summary = "{{$labels.environment}}: no transactions in any mempool for ${stalledFor}.";
-        description = "{{$labels.environment}}: fleet-wide mempool has been empty for ${stalledFor}, longer than the tx-centrifuge off window of about 65 min, so load generation is not resuming on schedule. Check tx-centrifuge for a KeepAlive crash loop, then check the relays for an inbound governor wedge.";
+        description = "{{$labels.environment}}: fleet-wide mempool has been empty for ${stalledFor}, longer than the scheduled two-hour tx-centrifuge off window plus a 15-minute startup allowance, so load generation is not resuming on schedule. Check tx-centrifuge for a KeepAlive crash loop, then check the relays for an inbound governor wedge.";
       };
     }
     {
