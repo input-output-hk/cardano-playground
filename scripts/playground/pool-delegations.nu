@@ -15,6 +15,9 @@
 #       stake.addr                     Stake address
 #       delegation.addr                Combined payment+stake (fund this one)
 #
+# The secrets/envs/<env>/ directory itself must already exist. Every subcommand
+# checks for it first, so a mistyped <env> fails instead of creating a new tree.
+#
 # ENVIRONMENT VARIABLES (provided by the playground devShell):
 #   TESTNET_MAGIC            Cardano testnet magic number
 #   CARDANO_NODE_SOCKET_PATH Path to the running cardano-node socket
@@ -31,9 +34,31 @@
 #   pool-delegations.nu [env] defund             -d <addr> -i I [--dry-run] [--skip-confirmation]
 const ACCOUNT_PATH = "1852H/1815H/0H"
 # ─── Paths ────────────────────────────────────────────────────────────────────
-def secrets-root [environment: string] { $"secrets/envs/($environment)/pool-delegations" }
+def env-dir [environment: string] { $"secrets/envs/($environment)" }
+def secrets-root [environment: string] { $"(env-dir $environment)/pool-delegations" }
 def mnemonic-path [environment: string] { $"(secrets-root $environment)/pool-delegations.mnemonic" }
 def account-dir [environment: string, index: int] { $"(secrets-root $environment)/($index)" }
+# Names of the environments that already have a secrets/envs/<env> directory
+def existing-envs [] {
+  if not ("secrets/envs" | path exists) { return [] }
+  ls secrets/envs | where type == dir | get name | path basename | sort
+}
+# Refuse to run unless secrets/envs/<env> already exists. `mkdir` creates missing
+# parents too, so a mistyped environment name would otherwise grow a whole new
+# secrets/envs/<typo>/ tree. Matching the name against the existing directories
+# also rejects "", "." and "..", which a plain path test would accept.
+def check-env-dir [environment: string] {
+  let existing = (existing-envs)
+  if $environment in $existing { return }
+  let hint = if ($existing | is-empty) {
+    $"No secrets/envs directory here -- run from the repo root.\n  Current directory: ($env.PWD)"
+  } else {
+    $"Check the environment name for typos. Existing environments:\n    ($existing | str join ', ')"
+  }
+  error make --unspanned {
+    msg: $"Environment directory not found: (env-dir $environment)\n  ($hint)"
+  }
+}
 # Count existing numbered account directories under the secrets tree
 def count-accounts [environment: string] {
   let root = (secrets-root $environment)
@@ -1008,6 +1033,7 @@ def show-help [] {
 
     [env]              Playground environment: ($c)preview($r), ($c)preprod($r), etc.
                        Optional — falls back to ($f)$ENV($r) if omitted.
+                       Must match an existing ($p)secrets/envs/<env>/($r) directory; anything else is refused.
                        Mnemonic read from ($p)secrets/envs/<env>/pool-delegations/pool-delegations.mnemonic($r)
 
   ($h)Options($r)
@@ -1122,6 +1148,8 @@ def main [
     resolve-env $environment
   }
   let resolved_cmd = if $subcmd_in_env_slot { $environment } else { $subcommand }
+  # Help needs no environment; every real subcommand needs its secrets/envs/<env>
+  if $resolved_cmd != null { check-env-dir $resolved_env }
   check-network $resolved_env
   match $resolved_cmd {
     null => { show-help }
