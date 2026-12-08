@@ -777,9 +777,9 @@ def do-status [environment: string, num_accounts: int, dbsync_host?: string] {
   let delegated_data = ($acct_data | where { |d| $d.si.delegation != null })
   let delegated = ($delegated_data | length)
   let total_lovelace = ($acct_data | each { |d| $d.bal } | math sum)
-  let delegated_lovelace = (
-    $delegated_data | each { |d| $d.bal } | math sum | default 0
-  )
+  # Not `math sum`, which errors on an empty list: `$delegated_data` is empty
+  # whenever no account is delegated, e.g. before the first `delegate`
+  let delegated_lovelace = ($delegated_data | reduce --fold 0 { |d, acc| $acc + $d.bal })
   print $"  Accounts: ($num_accounts)   Registered: ($registered)   Delegated: ($delegated)   Undelegated: ($num_accounts - $delegated)"
   print $"  Total balance: (lovelace-to-ada $total_lovelace)   Delegated balance: (lovelace-to-ada $delegated_lovelace)"
   if not ($delegated_data | is-empty) {
