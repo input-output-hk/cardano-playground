@@ -1050,7 +1050,7 @@ def show-help [] {
 
     ($f)ENV($r)                      Default environment when [env] arg is omitted
     ($f)TESTNET_MAGIC($r)            Used for all cardano-cli network arguments
-    ($f)CARDANO_NODE_SOCKET_PATH($r) Required for status, delegate, and undelegate
+    ($f)CARDANO_NODE_SOCKET_PATH($r) Required for status, delegate, dedelegate, deregister, and defund
     ($f)CARDANO_NODE_NETWORK_ID($r)  Available; mirrors TESTNET_MAGIC
 
   ($h)Secrets Layout($r)
@@ -1071,7 +1071,7 @@ def show-help [] {
          ($d)for i in {0..19}; do echo \"Funding account $i\"; just fund-transfer $ENV $\(scripts/playground/pool-delegations.nu address -i $i\) $LOVELACE; echo; done($r)
          ($d)# Or all in one transaction with fund-transfer-bulk.nu:($r)
          ($d)for i in {0..19}; do echo \"$\(scripts/playground/pool-delegations.nu address -i $i\) $LOVELACE\"; done | tee transfers.txt($r)
-         ($d)scripts/playground/fund-transfer-bulk.nu $ENV $KEY_PATH --file transfers.txt($r)
+         ($d)scripts/playground/fund-transfer-bulk.nu $ENV secrets/envs/$ENV/utxo-keys/rich-utxo --file transfers.txt($r)
     ($n)4.($r) ($c)status($r)              — confirm balances arrived on-chain
     ($n)5.($r) ($c)delegate($r)            — register + delegate each account to chosen pools
     ($n)6.($r) ($c)status($r)              — verify delegation is active
