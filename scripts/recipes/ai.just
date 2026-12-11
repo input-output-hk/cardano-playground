@@ -143,3 +143,29 @@ ai-grafana-mcp:
   fi
   claude mcp add --scope user grafana -- bash "$wrap"
   echo "Registered. Tools (mcp__grafana__*) load on next Claude Code session; verify: claude mcp get grafana"
+
+
+# Prompts for and sets up your Grafana service account token for the grafana MCP server
+aiGrafanaUrl := "https://playground.monitoring.aws.iohkdev.io"
+aiGrafanaMcpTokenFile := home_directory() / ".config/grafana-mcp/playground-token"
+ai-grafana-mcp-token:
+  #!/usr/bin/env bash
+  set -euo pipefail
+  url={{ quote(aiGrafanaUrl) }}
+  file={{ quote(aiGrafanaMcpTokenFile) }}
+
+  read -rsp "Grafana service account token for $url: " token
+  echo
+  [ -n "$token" ] || { echo "No token given." >&2; exit 1; }
+
+  # The header comes from a file descriptor, to keep the token off the
+  # command line.
+  if ! curl -sf -o /dev/null -H @<(printf 'Authorization: Bearer %s' "$token") "$url/api/org"; then
+    echo "Grafana did not accept that token." >&2
+    exit 1
+  fi
+
+  mkdir -p "$(dirname "$file")"
+  (umask 077; printf '%s\n' "$token" > "$file")
+  echo "Saved to $file."
+  echo "Start a new Claude Code session, or run /mcp and reconnect grafana."

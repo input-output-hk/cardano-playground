@@ -68,8 +68,9 @@ tracked content.
 Task-specific skills live in `.ai/skills/`; invoke the relevant one before starting that
 kind of work:
 
-- **monitoring-query** — query the cluster's Grafana Loki (logs) and Mimir (metrics) via the
-  datasource-proxy API; the first stop before on-host access.
+- **grafana-mcp** — query the cluster's Grafana Loki, Mimir and leios db-sync
+  read-only; the first stop before on-host access. Each user saves their own
+  Grafana token once with `just ai-grafana-mcp-token`.
 - **cluster-ssh** — on-host read-only diagnostics over SRE-opened ControlMaster sockets
   (journalctl, systemctl, zfs, cardano db tools), plus bulk host→host state moves via wush.
   Masters expire, so ask the SRE to reopen rather than assuming a dead socket means a dead host.

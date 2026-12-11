@@ -15,6 +15,9 @@
 #       stake.addr                     Stake address
 #       delegation.addr                Combined payment+stake (fund this one)
 #
+# The secrets/envs/<env>/ directory itself must already exist. Every subcommand
+# checks for it first, so a mistyped <env> fails instead of creating a new tree.
+#
 # ENVIRONMENT VARIABLES (provided by the playground devShell):
 #   TESTNET_MAGIC            Cardano testnet magic number
 #   CARDANO_NODE_SOCKET_PATH Path to the running cardano-node socket
@@ -31,9 +34,31 @@
 #   pool-delegations.nu [env] defund             -d <addr> -i I [--dry-run] [--skip-confirmation]
 const ACCOUNT_PATH = "1852H/1815H/0H"
 # ─── Paths ────────────────────────────────────────────────────────────────────
-def secrets-root [environment: string] { $"secrets/envs/($environment)/pool-delegations" }
+def env-dir [environment: string] { $"secrets/envs/($environment)" }
+def secrets-root [environment: string] { $"(env-dir $environment)/pool-delegations" }
 def mnemonic-path [environment: string] { $"(secrets-root $environment)/pool-delegations.mnemonic" }
 def account-dir [environment: string, index: int] { $"(secrets-root $environment)/($index)" }
+# Names of the environments that already have a secrets/envs/<env> directory
+def existing-envs [] {
+  if not ("secrets/envs" | path exists) { return [] }
+  ls secrets/envs | where type == dir | get name | path basename | sort
+}
+# Refuse to run unless secrets/envs/<env> already exists. `mkdir` creates missing
+# parents too, so a mistyped environment name would otherwise grow a whole new
+# secrets/envs/<typo>/ tree. Matching the name against the existing directories
+# also rejects "", "." and "..", which a plain path test would accept.
+def check-env-dir [environment: string] {
+  let existing = (existing-envs)
+  if $environment in $existing { return }
+  let hint = if ($existing | is-empty) {
+    $"No secrets/envs directory here -- run from the repo root.\n  Current directory: ($env.PWD)"
+  } else {
+    $"Check the environment name for typos. Existing environments:\n    ($existing | str join ', ')"
+  }
+  error make --unspanned {
+    msg: $"Environment directory not found: (env-dir $environment)\n  ($hint)"
+  }
+}
 # Count existing numbered account directories under the secrets tree
 def count-accounts [environment: string] {
   let root = (secrets-root $environment)
@@ -777,9 +802,9 @@ def do-status [environment: string, num_accounts: int, dbsync_host?: string] {
   let delegated_data = ($acct_data | where { |d| $d.si.delegation != null })
   let delegated = ($delegated_data | length)
   let total_lovelace = ($acct_data | each { |d| $d.bal } | math sum)
-  let delegated_lovelace = (
-    $delegated_data | each { |d| $d.bal } | math sum | default 0
-  )
+  # Not `math sum`, which errors on an empty list: `$delegated_data` is empty
+  # whenever no account is delegated, e.g. before the first `delegate`
+  let delegated_lovelace = ($delegated_data | reduce --fold 0 { |d, acc| $acc + $d.bal })
   print $"  Accounts: ($num_accounts)   Registered: ($registered)   Delegated: ($delegated)   Undelegated: ($num_accounts - $delegated)"
   print $"  Total balance: (lovelace-to-ada $total_lovelace)   Delegated balance: (lovelace-to-ada $delegated_lovelace)"
   if not ($delegated_data | is-empty) {
@@ -1008,6 +1033,7 @@ def show-help [] {
 
     [env]              Playground environment: ($c)preview($r), ($c)preprod($r), etc.
                        Optional — falls back to ($f)$ENV($r) if omitted.
+                       Must match an existing ($p)secrets/envs/<env>/($r) directory; anything else is refused.
                        Mnemonic read from ($p)secrets/envs/<env>/pool-delegations/pool-delegations.mnemonic($r)
 
   ($h)Options($r)
@@ -1024,7 +1050,7 @@ def show-help [] {
 
     ($f)ENV($r)                      Default environment when [env] arg is omitted
     ($f)TESTNET_MAGIC($r)            Used for all cardano-cli network arguments
-    ($f)CARDANO_NODE_SOCKET_PATH($r) Required for status, delegate, and undelegate
+    ($f)CARDANO_NODE_SOCKET_PATH($r) Required for status, delegate, dedelegate, deregister, and defund
     ($f)CARDANO_NODE_NETWORK_ID($r)  Available; mirrors TESTNET_MAGIC
 
   ($h)Secrets Layout($r)
@@ -1045,7 +1071,7 @@ def show-help [] {
          ($d)for i in {0..19}; do echo \"Funding account $i\"; just fund-transfer $ENV $\(scripts/playground/pool-delegations.nu address -i $i\) $LOVELACE; echo; done($r)
          ($d)# Or all in one transaction with fund-transfer-bulk.nu:($r)
          ($d)for i in {0..19}; do echo \"$\(scripts/playground/pool-delegations.nu address -i $i\) $LOVELACE\"; done | tee transfers.txt($r)
-         ($d)scripts/playground/fund-transfer-bulk.nu $ENV $KEY_PATH --file transfers.txt($r)
+         ($d)scripts/playground/fund-transfer-bulk.nu $ENV secrets/envs/$ENV/utxo-keys/rich-utxo --file transfers.txt($r)
     ($n)4.($r) ($c)status($r)              — confirm balances arrived on-chain
     ($n)5.($r) ($c)delegate($r)            — register + delegate each account to chosen pools
     ($n)6.($r) ($c)status($r)              — verify delegation is active
@@ -1122,6 +1148,8 @@ def main [
     resolve-env $environment
   }
   let resolved_cmd = if $subcmd_in_env_slot { $environment } else { $subcommand }
+  # Help needs no environment; every real subcommand needs its secrets/envs/<env>
+  if $resolved_cmd != null { check-env-dir $resolved_env }
   check-network $resolved_env
   match $resolved_cmd {
     null => { show-help }

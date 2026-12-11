@@ -33,9 +33,12 @@ touches the keys under the single group directory you passed.
 
 ```bash
 # The CURRENT_KES_PERIOD can be calculated from dividing the absolute slot height by slots per kes period:
-#   SLOT=$(cardano-cli query tip | jq .slot)
-#   SLOTS_PER_KES_PERIOD=$(jq -r .slotsPerKESPeriod < "$PATH_TO/shelley-genesis.json")
-#   CURRENT_KES_PERIOD=$(( $SLOT / $SLOTS_PER_KES_PERIOD ))
+# \
+  SLOT=$(cardano-cli query tip | jq .slot)
+# \
+  SLOTS_PER_KES_PERIOD=$(jq -r .slotsPerKESPeriod < "$PATH_TO/shelley-genesis.json")
+# \
+  CURRENT_KES_PERIOD=$(( $SLOT / $SLOTS_PER_KES_PERIOD ))
 ENV=sanchonet \
   CURRENT_KES_PERIOD="562" \
   POOL_NAMES="${ENV}1-bp-a-1" \
@@ -134,6 +137,10 @@ only the pool cert and pays the tx fee. Pass the same `POOL_*` inputs the pool
 was first registered with, and, as above, one pool per run with its group's
 `STAKE_POOL_DIR`.
 
+For a BLS-only addition or rotation, skip the manual parameter
+reconstruction and use `BLS_ONLY=true` as shown below. The following checks
+apply to manual updates that also change other pool parameters.
+
 ### Verify the current params first
 
 Because the cert is absolute, query the pool's live params and feed them back
@@ -142,11 +149,11 @@ synced node socket and the network magic):
 
 ```bash
 POOL_ID=$(just sops-decrypt-binary secrets/groups/leios1/no-deploy/leios1-bp-a-1-pool.id)
-cardano-cli dijkstra query pool-params --stake-pool-id "$POOL_ID"   # or: query pool-state
+cardano-cli dijkstra query pool-state --stake-pool-id "$POOL_ID"
 ```
 
 Most fields reproduce automatically from the reused keys (`spsOwners`,
-`spsAccountId` reward account, `spsVrf`, pool id). The ones you must pass to
+`spsAccountId` reward account, `spsVrf`, pool id). The ones you must pass in manual re-registration mode to
 match are `spsCost`, `spsMargin`, `spsPledge`, and `spsRelays`. **Three job
 defaults are not safe to rely on -- always set them explicitly to the queried
 values:**
@@ -159,55 +166,152 @@ values:**
   `POOL_COST=170000000` rather than bumping the pool back to 500.
 - `POOL_RELAY_PORT` has no default; omitting it drops the port from the relay.
 
+Also preserve existing metadata using `POOL_METADATA_URL` (or
+`POOL_METADATA_BASE_URL`). Omitting both removes metadata from the new
+registration. Check that the fetched document still has the on-chain hash.
+The manual job uses the local owner/reward/VRF keys and a single DNS relay;
+use the BLS-only mode below to preserve richer on-chain parameters unchanged.
+
 Then build without submitting and diff the real transaction against the query --
 only the intended additions should appear:
 
 ```bash
 # add SUBMIT_TX=false to the invocation below, then:
-cardano-cli dijkstra transaction view --tx-file leios1-bp-a-1-tx-pool-rereg.txsigned
+cardano-cli debug transaction view --tx-file leios1-bp-a-1-tx-pool-rereg.txsigned
 ```
 
 Every param (cost/margin/pledge/relays/owners/reward/vrf/poolId) must match the
-`pool-params` query; only `leiosKey` (BLS) and `metadata` (ticker) should be new.
+`pool-state` query; only `leiosKey` (BLS) and `metadata` (ticker) should be new.
 The transaction should also be fee-only -- one input, change back minus fee, no
 deposit and no pledge output. If that all holds, re-run without `SUBMIT_TX=false`
 to submit. The change takes effect at the next epoch boundary.
 
 ### Adding a BLS key (Leios / dijkstra)
 
-BLS keys are a Leios feature and are generated with the dijkstra-era cli, so
-these steps require `ERA_CMD=dijkstra`. First mint a BLS key pair for the pool --
-this only adds `<pool>-bls.{skey,vkey}` to the group's `deploy/` directory,
-leaving cold/vrf/kes untouched, and it skips any pool that already has one:
+Use the CLI from the playground Leios input for fresh BLS keys. Load that
+tooling and tell the jobs to use it:
+
+```bash
+source scripts/playground/leios-pin.sh
+export USE_SHELL_BINS=true
+export CARDANO_NODE_SOCKET_PATH=/path/to/node.socket
+export TESTNET_MAGIC=<network-magic>
+```
+
+The pin script selects the repository's pinned tooling. Key creation is local
+and can happen before the hard fork, but submitting
+the BLS registration requires the network to be in **Dijkstra**. A pool created
+in Conway keeps its existing cold key and pool ID.
+
+First create the BLS key pair. This adds only
+`<pool>-bls.{skey,vkey}` under the group's `deploy/` directory, leaves
+cold/VRF/KES keys untouched, and skips an existing BLS signing key:
 
 ```bash
 POOL_NAMES="leios1-bp-a-1" \
   STAKE_POOL_DIR=secrets/groups/leios1 \
   ERA_CMD=dijkstra \
-  TESTNET_MAGIC=<magic> \
   USE_ENCRYPTION=true \
   nix run .#job-create-stake-pool-bls-keys
 ```
 
-Then re-register the pool with `USE_BLS=true` to bind the key on chain (the job
-adds `--bls-signing-key-file` only for the dijkstra cert):
+For an existing pool, use **BLS-only re-registration**. This requires the
+cardano-parts revision containing `BLS_ONLY` support and a CLI providing
+`stake-pool bls-registration-certificate`. It
+queries the node and copies the pool parameters, replacing only the BLS key
+and its proof of possession. No manual cost, pledge, margin, relay or metadata
+arguments are needed:
 
 ```bash
 POOL_NAMES="leios1-bp-a-1" \
   STAKE_POOL_DIR=secrets/groups/leios1 \
   ERA_CMD=dijkstra \
-  TESTNET_MAGIC=<magic> \
-  USE_BLS=true \
-  PAYMENT_KEY=<funded payment key> \
-  POOL_MARGIN=<current> POOL_PLEDGE=<current> \
-  POOL_RELAY=<current> POOL_RELAY_PORT=<current> \
+  USE_BLS=true BLS_ONLY=true \
+  PAYMENT_KEY=secrets/envs/leios/utxo-keys/rich-utxo \
   USE_DECRYPTION=true USE_ENCRYPTION=true \
   SUBMIT_TX=false \
   nix run .#job-reregister-stake-pools
+
+cardano-cli debug transaction view \
+  --tx-file leios1-bp-a-1-tx-pool-rereg.txsigned
 ```
 
-`BLS_SLOT` is unset here, so both jobs act on the pool's active key
-(`<pool>-bls.skey`) -- the same default every non-rotation invocation uses.
+Inspect the certificate and fee/change before submitting the reviewed file:
+
+```bash
+cardano-cli dijkstra transaction submit \
+  --testnet-magic "$TESTNET_MAGIC" \
+  --tx-file leios1-bp-a-1-tx-pool-rereg.txsigned
+```
+
+`BLS_PARAMS=current` is the default. If the pool already has a pending update
+that should be retained, use `BLS_PARAMS=pending`; this fails if no pending
+update exists. The CLI warns if selecting current parameters replaces a pending
+update, or if re-registration cancels a scheduled retirement. Read those warnings
+before submitting.
+
+Inherited `POOL_COST`, `POOL_MARGIN`, `POOL_PLEDGE`, `POOL_RELAY`,
+`POOL_RELAY_PORT`, `POOL_METADATA_URL` and `POOL_METADATA_BASE_URL` overrides
+are ignored in BLS-only mode, with a warning for each nonempty override. The job
+continues using the on-chain parameters. Use `BLS_ONLY=false` to apply overrides.
+The job signs with the local cold and owner stake keys plus the funding key.
+Pools with additional owners need their additional witnesses assembled separately.
+
+`BLS_SLOT` is unset here, selecting the active `<pool>-bls.skey` slot.
+Deploy the group so the producer receives the BLS signing key; creating and
+registering it alone does not install it on the running node.
+
+For reference, the underlying CLI certificate command is:
+
+```bash
+cardano-cli dijkstra stake-pool bls-registration-certificate online \
+  --testnet-magic "$TESTNET_MAGIC" \
+  --stake-pool-id "$POOL_ID" \
+  --current-params \
+  --bls-signing-key-file <(sops -d secrets/groups/leios1/deploy/leios1-bp-a-1-bls.skey) \
+  --out-file pool-bls-registration.cert
+```
+
+This produces a certificate only; the Nix job handles transaction construction
+and signing. The CLI also supports `offline --registration-certificate-file`
+with an existing Conway or Dijkstra registration certificate, but querying the
+node avoids accidentally copying stale certificate parameters.
+
+### Using an existing registration certificate
+
+Pass `POOL_REGISTRATION_CERT` to reuse an already prepared certificate (for
+example, from the offline BLS helper). This skips certificate generation and
+its node queries. Exactly one pool must be named in `POOL_NAMES`, and the
+certificate must be a readable, nonempty plaintext file. It is used unchanged:
+
+```bash
+POOL_NAMES="leios1-bp-a-1" \
+  STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}1" \
+  ERA_CMD=dijkstra \
+  USE_SHELL_BINS=true \
+  POOL_REGISTRATION_CERT=leios1-bp-a-1-reregistration.cert \
+  SUBMIT_TX=false \
+  nix run .#job-reregister-stake-pools
+
+cardano-cli debug transaction view \
+  --tx-file leios1-bp-a-1-tx-pool-rereg.txsigned
+```
+
+This uses the spin-up workflow's existing `GENESIS_DIR`, `ENV`, `PAYMENT_KEY`,
+`TESTNET_MAGIC`, socket and encryption settings. For deployed pool secrets,
+use `STAKE_POOL_DIR=secrets/groups/leios1` instead.
+
+Review that the certificate registers the selected, already-registered pool,
+that its parameters are intended, and that the local cold/owner keys cover its
+required witnesses. The job does not independently check those certificate
+contents. It retains the usual fee-only transaction construction and funding
+selection; it does not add a new pool deposit.
+
+`USE_BLS`, `BLS_ONLY`, `BLS_PARAMS`, `BLS_SLOT` and manual pool parameter
+overrides are ignored with individual warnings when a certificate is supplied.
+No BLS signing key is needed for this step: its proof is already in the
+certificate. Set `SUBMIT_TX=true` to build, sign and submit in one run, or
+submit the reviewed signed file using the command above.
 
 ### Rotating a BLS key
 
@@ -235,18 +339,16 @@ POOL_NAMES="leios1-bp-a-1" \
 ```
 
 Then register the rotation on chain, again with `BLS_SLOT=next`, so the
-re-register cert carries the incoming key. The same absolute-cert rules apply --
-verify the live params first and pass them back unchanged:
+re-register cert carries the incoming key. Use BLS-only mode to preserve the
+on-chain parameters:
 
 ```bash
 POOL_NAMES="leios1-bp-a-1" \
   STAKE_POOL_DIR=secrets/groups/leios1 \
   ERA_CMD=dijkstra \
   TESTNET_MAGIC=<magic> \
-  USE_BLS=true BLS_SLOT=next \
+  USE_BLS=true BLS_ONLY=true BLS_SLOT=next \
   PAYMENT_KEY=<funded payment key> \
-  POOL_MARGIN=<current> POOL_PLEDGE=<current> \
-  POOL_RELAY=<current> POOL_RELAY_PORT=<current> \
   USE_DECRYPTION=true USE_ENCRYPTION=true \
   SUBMIT_TX=false \
   nix run .#job-reregister-stake-pools
@@ -291,7 +393,9 @@ served.
 
 To register the metadata, set `POOL_METADATA_BASE_URL`; the re-register job
 appends the pool's group file (`<group>.json`, derived from the pool name) and
-hashes it. This composes with the BLS step -- one re-registration can carry both:
+hashes it. This composes with the BLS step -- one manual re-registration can carry both.
+Leave `BLS_ONLY` unset (or false) here, and supply all existing parameters,
+including cost, to avoid resetting them:
 
 ```bash
 POOL_NAMES="leios1-bp-a-1" \
@@ -301,7 +405,7 @@ POOL_NAMES="leios1-bp-a-1" \
   USE_BLS=true \
   POOL_METADATA_BASE_URL=https://pools.play.dev.cardano.org \
   PAYMENT_KEY=<funded payment key> \
-  POOL_MARGIN=<current> POOL_PLEDGE=<current> \
+  POOL_COST=<current> POOL_MARGIN=<current> POOL_PLEDGE=<current> \
   POOL_RELAY=<current> POOL_RELAY_PORT=<current> \
   USE_DECRYPTION=true USE_ENCRYPTION=true \
   nix run .#job-reregister-stake-pools
