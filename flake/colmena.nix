@@ -617,7 +617,7 @@ in
             stopOnCalendar = "02/4:00:00 UTC";
             maxRuntimeSeconds = 7800; # Two-hour window plus a ten-minute backstop.
             settings = {
-              rate_limit.params.tps = 100;
+              rate_limit.params.tps = 50;
               # observers.local-follower.params.confirmation_depth = 3;
               workloads.synthetic-chain.targets = {
                 leios1-rel-a-1 = {
@@ -648,6 +648,7 @@ in
       leiosFirehose.imports = [
         nixosModules.cardano-tx-firehose
         nixosModules.profile-leios-tx-firehose
+        {services.cardano-tx-firehose.tps = 50;}
       ];
 
       leiosFilesNginx.imports = [
