@@ -318,18 +318,7 @@ in
         ];
       };
 
-      leiosBp = {
-        imports = [bp];
-
-        services.cardano-node.extraNodeConfig = {
-          # Enable the Forge.Loop.Call call-trace spans (kind="Call",
-          # sev=Debug) that feed the leios call-trace Grafana dashboard.
-          # Only forgers run the forge loop, so this lives on the BPs only;
-          # parent Forge.Loop stays at Info (base config), and this
-          # more-specific child override turns on just the call-trace.
-          TraceOptions."Forge.Loop.Call".severity = "Debug";
-        };
-      };
+      leiosBp = bp;
 
       # An off cluster peer carried as a trusted localRoot alongside whatever
       # the role already produces to. extraProducers rather than the
@@ -1273,39 +1262,24 @@ in
           rateLimitBurst = 0;
         };
 
-        imports = [
-          # Alloy pipelines deriving the leios Loki streams from the journald
-          # machine-format trace lines configured below.
-          nixosModules.leios-alloy-logs
-          {
-            services = {
-              cardano-node.extraNodeConfig = {
-                TraceOptions = {
-                  # Preserve ChainSel call timings and allocations for the call-trace dashboard.
-                  "ChainDB.AddBlockEvent.TraceAddBlockCall" = {
-                    severity = "Debug";
-                    maxFrequency = 0;
-                  };
+        imports = [nixosModules.leios-alloy-logs];
 
-                  # Extra debug logging when needed:
-                  # "BlockFetch.Client".severity = "Info";
-                  # "BlockFetch.Decision" = {
-                  #   severity = "Debug";
-                  #   maxFrequency = 2.0;
-                  # };
-                  # "ChainSync.Client".severity = "Debug";
-                  # "ChainSync.ServerHeader" = {
-                  #   severity = "Info";
-                  #   maxFrequency = 2.0;
-                  # };
-                  # "ChainDB.AddBlockEvent".severity = "Debug";
-                  # "ChainDB.AddBlockEvent.PoppedBlockFromQueue".maxFrequency = 2.0;
-                  # "ChainDB.AddBlockEvent.AddBlockValidation".severity = "Info";
-                };
-              };
-            };
-          }
-        ];
+        # Extra debug logging when needed
+        # services.cardano-node.extraNodeConfig.TraceOptions = {
+        #   "BlockFetch.Client".severity = "Info";
+        #   "BlockFetch.Decision" = {
+        #     severity = "Debug";
+        #     maxFrequency = 2.0;
+        #   };
+        #   "ChainSync.Client".severity = "Debug";
+        #   "ChainSync.ServerHeader" = {
+        #     severity = "Info";
+        #     maxFrequency = 2.0;
+        #   };
+        #   "ChainDB.AddBlockEvent".severity = "Debug";
+        #   "ChainDB.AddBlockEvent.PoppedBlockFromQueue".maxFrequency = 2.0;
+        #   "ChainDB.AddBlockEvent.AddBlockValidation".severity = "Info";
+        # };
       };
 
       # leiosMinLogging = {
