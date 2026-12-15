@@ -24360,16 +24360,16 @@
     "leios-observability_2": {
       "flake": false,
       "locked": {
-        "lastModified": 1789528397,
-        "narHash": "sha256-JpcgQxaFn4B8PVc7wH0/CwJLbVeaQ4dIuYNn+8usQgI=",
+        "lastModified": 1797371073,
+        "narHash": "sha256-3G/VDq209QOlIPs2DObaz7FQj2ckBJ9qhpf9LDuCnRk=",
         "owner": "input-output-hk",
         "repo": "ouroboros-leios",
-        "rev": "c0e80924d6cf71e14136e513bfbdc442d4686d74",
+        "rev": "50ed47bd5e7aec21bc9e86c03d097cbaa7a574b4",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "jl/alloy-dash-enhance",
+        "ref": "jl/leios-w50-obs",
         "repo": "ouroboros-leios",
         "type": "github"
       }
