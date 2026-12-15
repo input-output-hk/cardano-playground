@@ -266,7 +266,7 @@
     {
       "id": 10,
       "title": "IOG own vote coverage",
-      "description": "Share of votable points the IOG pools actually voted on, at $vantage. The one number here that db-sync cannot supply: its vote tables are all governance, nothing per-seat. Falls independently of stake share, and participation drops if it does.",
+      "description": "Average votes accepted at $vantage per active IOG seat, relative to the busiest seat there. A seat that cast locally but was absent at the receiver counts as zero. Seats with no local casts are excluded. Seat assignments can change across epochs.",
       "type": "stat",
       "gridPos": {
         "h": 5,
@@ -303,7 +303,7 @@
       },
       "options": {
         "colorMode": "value",
-        "graphMode": "area",
+        "graphMode": "none",
         "justifyMode": "auto",
         "orientation": "auto",
         "percentChangeColorMode": "standard",
@@ -320,13 +320,21 @@
       },
       "targets": [
         {
+          "datasource": {
+            "type": "loki",
+            "uid": "loki"
+          },
           "editorMode": "code",
-          "expr": "avg(increase(leios_logmetrics_leios_votes_acquired_total{environment=~\"$environment\",instance=\"$vantage\"}[$window])\n  and on(voterId) leios_logmetrics_leios_voted_weight_total{environment=~\"$environment\", group=~\"leios[0-9]+\"})\n/ scalar(max(increase(leios_logmetrics_leios_votes_acquired_total{environment=~\"$environment\",instance=\"$vantage\"}[$window])))",
+          "expr": "avg(\n  (sum by (vid) (count_over_time({environment=~\"$environment\", instance=\"$vantage\", service=\"cardano-node/leios-voting\", ns=\"Leios.VoteState.VoteAdded\"} | json vid=\"seat\" | vid != \"\" [$window]))\n    and on(vid) sum by (vid) (count_over_time({environment=~\"$environment\", group=~\"leios[0-9]+\", service=\"cardano-node/leios-voting\", ns=\"Leios.Voting.Voted\"} | json vid=\"seat\" | vid != \"\" [$window])))\n  or on(vid) (0 * sum by (vid) (count_over_time({environment=~\"$environment\", group=~\"leios[0-9]+\", service=\"cardano-node/leios-voting\", ns=\"Leios.Voting.Voted\"} | json vid=\"seat\" | vid != \"\" [$window])))\n) / on() (max(sum by (vid) (count_over_time({environment=~\"$environment\", instance=\"$vantage\", service=\"cardano-node/leios-voting\", ns=\"Leios.VoteState.VoteAdded\"} | json vid=\"seat\" | vid != \"\" [$window]))) > 0)",
           "legendFormat": "IOG coverage",
-          "range": true,
+          "queryType": "instant",
           "refId": "A"
         }
-      ]
+      ],
+      "datasource": {
+        "type": "loki",
+        "uid": "loki"
+      }
     },
     {
       "id": 3,
@@ -1225,7 +1233,7 @@
     {
       "id": 16,
       "title": "Vote coverage by seat, point in time",
-      "description": "Vote coverage per committee seat at $vantage over the last $window, worst first, as a fraction of the busiest seat. Read from Loki rather than the Mimir counter: voterId is no longer promoted to a label there, so the counter carries no per-seat dimension. The extracted field is named vid because a stale voterId stream label still exists and Loki renames the parsed field on a collision, which would silently group by the stale label instead. `vid != \"\"` keeps one shape per line, since each line is stored both raw and alloy-decoded. Seats that never voted have no lines and are absent rather than zero. Window must span the 1h on / 1h off load cycle or an idle hour reads as no coverage.",
+      "description": "Votes accepted per seat at $vantage over $window, relative to the busiest seat there. The query reads seat from the VoteAdded body. Seats with no accepted votes are absent. Use a window that covers the full load cycle, including the idle hour.",
       "type": "table",
       "gridPos": {
         "h": 9,
@@ -1328,7 +1336,7 @@
             "type": "loki",
             "uid": "loki"
           },
-          "expr": "sum by (vid) (count_over_time({systemd_unit=\"cardano-node.service\", instance=\"$vantage\"} |= \"LeiosVoteAcquired\" | json vid=\"vote.voterId\" | vid != \"\" [$window]))\n/ on() group_left() max(sum by (vid) (count_over_time({systemd_unit=\"cardano-node.service\", instance=\"$vantage\"} |= \"LeiosVoteAcquired\" | json vid=\"vote.voterId\" | vid != \"\" [$window])))"
+          "expr": "sum by (vid) (count_over_time({environment=~\"$environment\", instance=\"$vantage\", service=\"cardano-node/leios-voting\", ns=\"Leios.VoteState.VoteAdded\"} | json vid=\"seat\" | vid != \"\" [$window]))\n/ on() group_left() (max(sum by (vid) (count_over_time({environment=~\"$environment\", instance=\"$vantage\", service=\"cardano-node/leios-voting\", ns=\"Leios.VoteState.VoteAdded\"} | json vid=\"seat\" | vid != \"\" [$window]))) > 0)"
         }
       ],
       "transformations": [
@@ -2706,13 +2714,13 @@
         "datasource": {
           "type": "prometheus"
         },
-        "definition": "label_values(leios_logmetrics_leios_voted_weight_total, environment)",
+        "definition": "label_values(leios_logmetrics_leios_votes_acquired_total, environment)",
         "includeAll": false,
         "multi": false,
         "name": "environment",
         "options": [],
         "query": {
-          "query": "label_values(leios_logmetrics_leios_voted_weight_total, environment)",
+          "query": "label_values(leios_logmetrics_leios_votes_acquired_total, environment)",
           "refId": "StandardVariableQuery"
         },
         "refresh": 1,
