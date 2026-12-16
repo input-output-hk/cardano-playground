@@ -28,8 +28,8 @@
   "LeiosAdaptiveEndorsements": {
     "Enabled": true
   },
-  "MinNodeVersion": "11.3.0.164-rc-2026w49",
-  "PreparedForgingLeadSlots": 1,
+  "MinNodeVersion": "11.3.0.164-rc-2026w50",
+  "PreparedForging": true,
   "Protocol": "Cardano",
   "RequiresNetworkMagic": "RequiresMagic",
   "ShelleyGenesisFile": "shelley-genesis.json",
@@ -93,23 +93,35 @@
     "ChainSync.Client": {
       "severity": "Warning"
     },
-    "Consensus.LeiosKernel": {
-      "severity": "Debug"
-    },
-    "Consensus.LeiosPeer": {
-      "severity": "Debug"
-    },
     "Forge.Loop": {
       "severity": "Info"
     },
     "Forge.StateInfo": {
       "severity": "Info"
     },
+    "Leios": {
+      "severity": "Info"
+    },
+    "Leios.VoteState.VoteAdded": {
+      "severity": "Debug"
+    },
+    "LeiosDB": {
+      "severity": "Debug"
+    },
+    "LeiosFetch.Client": {
+      "severity": "Debug"
+    },
     "LeiosFetch.Remote": {
       "severity": "Notice"
     },
+    "LeiosFetch.Server": {
+      "severity": "Debug"
+    },
     "LeiosNotify.Remote": {
       "severity": "Notice"
+    },
+    "LeiosNotify.Remote.Receive.BlockAnnouncement": {
+      "severity": "Debug"
     },
     "Mempool": {
       "severity": "Info"
