@@ -256,9 +256,15 @@ def query-drep-totals [epoch: int, net_args: list<string>, --era: string] {
 def query-pool-totals [net_args: list<string>, --era: string, --our-pools: list<string>] {
   debug-cmd "cardano-cli" ([$era, "query", "spo-stake-distribution", "--all-spos"] | append $net_args)
   let pool_dist = (^cardano-cli $era query spo-stake-distribution --all-spos ...$net_args | from json)
+  pool-totals $pool_dist $our_pools
+}
+def pool-totals [pool_dist: list<any>, our_pools: list<string>]: nothing -> record {
   let stake_total = ($pool_dist | each { |e| $e | get 1 } | safe-sum)
-  let abstain_total = (
-    $pool_dist | where { |e| ($e | get -o 2) == "drep-alwaysAbstain" } | each { |e| $e | get 1 } | safe-sum
+  let abstainers = $pool_dist | where {|e| ($e | get -o 2) == "drep-alwaysAbstain" }
+  let abstain_total = $abstainers | each {|e| $e | get 1 } | safe-sum
+  # Our explicit Yes overrides any default abstention on our own pools.
+  let other_abstain = (
+    $abstainers | where {|e| ($e | get 0) not-in $our_pools } | each {|e| $e | get 1 } | safe-sum
   )
   let noconf_total = (
     $pool_dist | where { |e| ($e | get -o 2) == "drep-alwaysNoConfidence" } | each { |e| $e | get 1 } | safe-sum
@@ -270,6 +276,7 @@ def query-pool-totals [net_args: list<string>, --era: string, --our-pools: list<
   {
     stake_total: $stake_total
     abstain_total: $abstain_total
+    adjusted_total: ($stake_total - $other_abstain)
     noconf_total: $noconf_total
     pool_count: $pool_count
     our_stake: $our_stake
@@ -477,8 +484,7 @@ def main [
       Detail: (pct $our_pool_set_total $network_set_total)
     }
   ] | table)
-  # Governance distribution share is not an action-specific approval ratio.
-  # Explicit votes, default votes and action type determine that denominator.
+  # Only the summary uses the adjusted denominator. Projections keep the full stake.
   let pool_summary = [
     {
       Metric: "Pool Stake Total"
@@ -496,18 +502,26 @@ def main [
       Detail: "SPOs delegated to alwaysNoConfidence"
     }
     {
-      Metric: "Pool Governance Denominator"
-      Value: (lovelace-to-ada $pool_totals.stake_total)
-      Detail: "full governance distribution; not an approval ratio"
-    }
-    {
-      Metric: "Our Governance Stake"
+      Metric: "Our Share (conservative)"
       Value: (lovelace-to-ada $pool_totals.our_stake)
       Detail: (pct $pool_totals.our_stake $pool_totals.stake_total)
+    }
+    {
+      Metric: "Adjusted Denominator"
+      Value: (lovelace-to-ada $pool_totals.adjusted_total)
+      Detail: "excludes other pools with Always Abstain"
+    }
+    {
+      Metric: "Our Share (adjusted)"
+      Value: (lovelace-to-ada $pool_totals.our_stake)
+      Detail: (if $pool_totals.adjusted_total == 0 { "n/a" } else { pct $pool_totals.our_stake $pool_totals.adjusted_total })
     }
   ]
   print "  Pool Governance Summary:"
   print ($pool_summary | table)
+  print "  Adjusted estimate assumes our pools vote Yes and other pools use their defaults."
+  print "  Hard forks count non-voters as No. Actual votes can change the approval ratio."
+  print ""
   # ── Voting thresholds from protocol parameters ────────────────────────────
   debug-cmd "cardano-cli" ([$era, "query", "protocol-parameters"] | append $net)
   let pparams = (^cardano-cli $era query protocol-parameters ...$net | from json)
