@@ -5,7 +5,9 @@
       "command": "nix",
       "args": [
         "run",
-        ".#mcp-grafana",
+        "--inputs-from",
+        ".",
+        "cardano-parts#mcp-grafana",
         "--",
         "--config",
         ".ai/grafana-mcp.yaml",

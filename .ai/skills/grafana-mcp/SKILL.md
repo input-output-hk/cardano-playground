@@ -29,7 +29,7 @@ Discover current values with `mcp__grafana__list_loki_label_values` rather than 
 them; environments come and go.
 
 - `environment` — network, e.g. `leios`, `preprod`, `mainnet`.
-- `instance` — host, `<env><group>-<role>-<az>-<n>`, e.g. `leios2-bp-b-1`, `preprod2-rel-a-1`.
+- `instance` — host, `<env><group>-<role>-<az>-<n>`, where role is e.g. `bp` or `rel`.
 - `group` — e.g. `leios1`, `preprod2`.
 - `systemd_unit`, `syslog_identifier` — e.g. `cardano-node.service`, `cardano-node-start`.
 
@@ -41,11 +41,18 @@ Node logs: `{environment="<env>", systemd_unit="cardano-node.service", instance=
 can overflow one tool result. Count first with `count_over_time` (`queryType: instant`),
 then fetch narrow time windows with a small `limit`.
 
+Never put `.*` directly before a `(a|b)` group in a line filter: Loki silently drops the `.*`,
+so `|~ "foo.*(bar|baz)"` only matches `foobar` or `foobaz`. Use `|~ "foo[^ ]*(bar|baz)"` (no
+spaces in between) or separate `|=` queries.
+
 cardano-node line filters (new tracing system):
 
 - Chain selection: `|~ "AddedToCurrentChain|SwitchedToAFork|TrySwitchToAFork|IgnoreBlock"`
 - Forging: `|~ "TraceNodeIsLeader|TraceForgedBlock|TraceAdoptedBlock"`
-- Leios: `|~ "LeiosBlockForged|LeiosBlockStored|LeiosBlockAcquired|LeiosBlockPointMissing|LeiosVoted|LeiosVoteAcquired"`
+- Leios: trace names change between node versions, and hosts can run different versions, so list
+  the current ones first (JSON logs, instant query), then filter on those with `|=`:
+  `sum by (trace) (count_over_time({environment="<env>", systemd_unit="cardano-node.service", instance="<host>"} |= "Leios" | regexp "\"ns\":\"(?P<trace>[^\"]+)\"" [1h]))`.
+  Per-vote traces are very high volume.
 - One block: `|= "<hash-prefix>"` over `{environment="<env>"}` with no instance filter, since
   dbsync, centrifuge and faucet hosts also run nodes.
 - Noise: `!= "StateQueryServer" != "RequestNext" != "StartLeadershipCheck"`
@@ -83,7 +90,7 @@ interval variables such as `$rate_interval_mimic`, e.g. `"4m"`), then run the
 
 ## db-sync (leios only)
 
-`dbsync-leios` (uid `afw6ogqt5l728f`) is the `cexplorer` database on `leios1-dbsync-a-1`,
+`dbsync-leios` (uid `afw6ogqt5l728f`) is the `cexplorer` database on `<dbsync-host>`,
 queried by Grafana as a `pg_read_all_data` role. Use `mcp__grafana__query_sql`; it appends
 `LIMIT 100` when a query has none (max 1000) and supports `$__timeFilter(col)`.
 
@@ -98,7 +105,8 @@ queried by Grafana as a `pg_read_all_data` role. Use `mcp__grafana__query_sql`; 
 
 - An empty result does not mean a metric or trace does not exist: many are emitted only
   while their condition holds or at severities not logged. Widen the range and check what
-  the hosts emit before concluding something is missing or broken.
+  the hosts emit before concluding something is missing or broken. If a `|~` filter is empty
+  or surprising, recheck with an exact `|=` string.
 - Slot to wall clock: take the offset and slot length from a log line with both, e.g.
   `Forge.Loop.StartLeadershipCheck`. Don't assume 1 slot = 1 s.
 - If a log line appears to contain a real secret, do not quote it — warn the user

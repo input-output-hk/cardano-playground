@@ -5326,11 +5326,11 @@
         "treefmt-nix": "treefmt-nix_14"
       },
       "locked": {
-        "lastModified": 1797403044,
-        "narHash": "sha256-puXYa0ouJhQv1PMPyPMtJn9zCOPhbTTd2kTQsjKvzYo=",
+        "lastModified": 1797462890,
+        "narHash": "sha256-8AIVVPa9Z8Aolw5neEOWLtGJjJmS9MeWu7nzjZg6X14=",
         "owner": "input-output-hk",
         "repo": "cardano-parts",
-        "rev": "9c8ad736d5d904288b7dcae098b87cd59b2ed518",
+        "rev": "38de18ed351c15afa42e3553d05afba0587072f3",
         "type": "github"
       },
       "original": {
