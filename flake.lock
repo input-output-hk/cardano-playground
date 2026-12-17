@@ -24758,16 +24758,16 @@
         "treefmt-nix": "treefmt-nix_16"
       },
       "locked": {
-        "lastModified": 1796654437,
-        "narHash": "sha256-Zk52thQLuB5dx3Q0fdToG+X7WExgu5ZDcuRzq9/UzYQ=",
+        "lastModified": 1797473066,
+        "narHash": "sha256-uyb97G1BRgs8iBM7ePZLLYv97Yrb+r3JjiqnXKlDo1M=",
         "owner": "input-output-hk",
         "repo": "metsuke",
-        "rev": "33780969f9931244b27f7ebc69a05e2f3256294c",
+        "rev": "d6339a2e8f01bd9cb3e689273a1f1ec3c47ef3c3",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "main",
+        "ref": "server-v0.3.0",
         "repo": "metsuke",
         "type": "github"
       }
