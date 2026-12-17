@@ -1119,11 +1119,11 @@
     "advisory-db_4": {
       "flake": false,
       "locked": {
-        "lastModified": 1787041387,
-        "narHash": "sha256-hRoCd9955xmj8kS1ujgkv7Xg2IjcQt/WyYBow3DXZIc=",
+        "lastModified": 1796424460,
+        "narHash": "sha256-gaDp9K5xgWXQjFV0ZhqGeGAzxmiZ8VF2m7YO+Uxj6r8=",
         "owner": "rustsec",
         "repo": "advisory-db",
-        "rev": "2f08fbb85332687b721f2f22706d07448369451b",
+        "rev": "082b4a100cf7077087002c142cb68df26fc6a4d1",
         "type": "github"
       },
       "original": {
@@ -1135,11 +1135,11 @@
     "advisory-db_5": {
       "flake": false,
       "locked": {
-        "lastModified": 1787041387,
-        "narHash": "sha256-hRoCd9955xmj8kS1ujgkv7Xg2IjcQt/WyYBow3DXZIc=",
+        "lastModified": 1796424460,
+        "narHash": "sha256-gaDp9K5xgWXQjFV0ZhqGeGAzxmiZ8VF2m7YO+Uxj6r8=",
         "owner": "rustsec",
         "repo": "advisory-db",
-        "rev": "2f08fbb85332687b721f2f22706d07448369451b",
+        "rev": "082b4a100cf7077087002c142cb68df26fc6a4d1",
         "type": "github"
       },
       "original": {
@@ -1151,11 +1151,11 @@
     "advisory-db_6": {
       "flake": false,
       "locked": {
-        "lastModified": 1787041387,
-        "narHash": "sha256-hRoCd9955xmj8kS1ujgkv7Xg2IjcQt/WyYBow3DXZIc=",
+        "lastModified": 1796424460,
+        "narHash": "sha256-gaDp9K5xgWXQjFV0ZhqGeGAzxmiZ8VF2m7YO+Uxj6r8=",
         "owner": "rustsec",
         "repo": "advisory-db",
-        "rev": "2f08fbb85332687b721f2f22706d07448369451b",
+        "rev": "082b4a100cf7077087002c142cb68df26fc6a4d1",
         "type": "github"
       },
       "original": {
@@ -4763,16 +4763,16 @@
     "cardano-node-leios_11": {
       "flake": false,
       "locked": {
-        "lastModified": 1788777437,
-        "narHash": "sha256-rRdKgPAiSAiIW5xs+HJFGC3n0B3ZxiZx4uoVKFf2bfw=",
+        "lastModified": 1796428082,
+        "narHash": "sha256-RSKr29SE973UjWhNJVVXJ6DdQtaA54UTJbwdudORMo8=",
         "owner": "input-output-hk",
         "repo": "ouroboros-leios",
-        "rev": "4c030ceee6eb0e7e3d495599d74ca11c8078dfbb",
+        "rev": "4ee73a9df23258279994142985e8c987e0dbc9a6",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "refs/tags/prototype-2026w36",
+        "ref": "refs/tags/rc-2026w49a",
         "repo": "ouroboros-leios",
         "type": "github"
       }
@@ -4780,16 +4780,16 @@
     "cardano-node-leios_12": {
       "flake": false,
       "locked": {
-        "lastModified": 1788777437,
-        "narHash": "sha256-rRdKgPAiSAiIW5xs+HJFGC3n0B3ZxiZx4uoVKFf2bfw=",
+        "lastModified": 1796365842,
+        "narHash": "sha256-eE+rGQOojXtJSAW14LSgeRjb7cYhydFhY3czm6as3zQ=",
         "owner": "input-output-hk",
         "repo": "ouroboros-leios",
-        "rev": "4c030ceee6eb0e7e3d495599d74ca11c8078dfbb",
+        "rev": "f29ddfb0e04ee76d80a2b95898e36c2fc410f35f",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "refs/tags/prototype-2026w36",
+        "ref": "refs/tags/rc-2026w49",
         "repo": "ouroboros-leios",
         "type": "github"
       }
@@ -4797,16 +4797,16 @@
     "cardano-node-leios_13": {
       "flake": false,
       "locked": {
-        "lastModified": 1788041145,
-        "narHash": "sha256-nTSpAenigGKGw9bONa4ko4E3V//ISteNncJVAv1P9sQ=",
+        "lastModified": 1796365842,
+        "narHash": "sha256-eE+rGQOojXtJSAW14LSgeRjb7cYhydFhY3czm6as3zQ=",
         "owner": "input-output-hk",
         "repo": "ouroboros-leios",
-        "rev": "e8594e1355c0c6d36ebb9886c8c8c47fa946046b",
+        "rev": "f29ddfb0e04ee76d80a2b95898e36c2fc410f35f",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "refs/tags/prototype-2026w35",
+        "ref": "refs/tags/rc-2026w49",
         "repo": "ouroboros-leios",
         "type": "github"
       }
@@ -24683,16 +24683,16 @@
         "treefmt-nix": "treefmt-nix_17"
       },
       "locked": {
-        "lastModified": 1789127356,
-        "narHash": "sha256-CuKqO3B4/dYF1gMKlaFRLaxVBY9xfcoSGxNEKF+Usyw=",
+        "lastModified": 1796429218,
+        "narHash": "sha256-S45RJhh5Lwcx6Ze2LQEBsdxuQs3zuZh8eHGQMjPiy4I=",
         "owner": "input-output-hk",
         "repo": "metsuke",
-        "rev": "eaa0404b85e6ed41700bb8fb4370d4eea4505816",
+        "rev": "1921c5b72e448bed31b44c91474080a4d9b53e95",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "client-v0.2.1",
+        "ref": "client-v0.2.2",
         "repo": "metsuke",
         "type": "github"
       }
@@ -24733,16 +24733,16 @@
         "treefmt-nix": "treefmt-nix_18"
       },
       "locked": {
-        "lastModified": 1788998196,
-        "narHash": "sha256-Z7GUATU7PEhQjX3OPk8yO0pL8Jbsph/GHzctJoWir30=",
+        "lastModified": 1796429218,
+        "narHash": "sha256-S45RJhh5Lwcx6Ze2LQEBsdxuQs3zuZh8eHGQMjPiy4I=",
         "owner": "input-output-hk",
         "repo": "metsuke",
-        "rev": "640982b90369ccc2ede30f450c8d5ea4228bfe32",
+        "rev": "1921c5b72e448bed31b44c91474080a4d9b53e95",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "fetch-v0.2.0",
+        "ref": "fetch-v0.2.1",
         "repo": "metsuke",
         "type": "github"
       }
@@ -24758,16 +24758,16 @@
         "treefmt-nix": "treefmt-nix_16"
       },
       "locked": {
-        "lastModified": 1795532720,
-        "narHash": "sha256-v7qxtsJ/izkIPg0M18TvNLVr3kVViVUxXgCgRPRYZGw=",
+        "lastModified": 1796654437,
+        "narHash": "sha256-Zk52thQLuB5dx3Q0fdToG+X7WExgu5ZDcuRzq9/UzYQ=",
         "owner": "input-output-hk",
         "repo": "metsuke",
-        "rev": "7e20e68ed7a1cef23ab20c9787a3364517c406b2",
+        "rev": "33780969f9931244b27f7ebc69a05e2f3256294c",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "mf/server-metrics",
+        "ref": "main",
         "repo": "metsuke",
         "type": "github"
       }
