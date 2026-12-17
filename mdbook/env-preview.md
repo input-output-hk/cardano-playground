@@ -27,11 +27,13 @@ Informed: Cardano Core Tribe, COO, Director of Engineering
 
 #### Configuration files
 
-Compatible with cardano-node release [11.1.3](https://github.com/IntersectMBO/cardano-node/releases/tag/11.1.3)
+Compatible with cardano-node release [11.2.4](https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4)
 
 ```
 NOTE:
-* Legacy tracing system is no longer available.
+* Node config now ships in the enveloped cardano-config format by default.
+  Legacy flat configurations remain supported and can be converted with
+  `cardano-node config migrate`.  See the 11.2.4 release notes for more detail.
 
 * Avoid connecting PeerSharing enabled nodes to a block producer using
 `InitiatorOnlyMode` as the block producer's IP will be leaked.
