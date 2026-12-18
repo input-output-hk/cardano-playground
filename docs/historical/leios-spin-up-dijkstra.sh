@@ -473,6 +473,30 @@ watch cardano-cli query tx-mempool info
 cardano-cli query utxo --address "$FAUCET_ADDR" | jq length
 rm ./*.{txsigned,txbody}
 
+# Sundae faucet UTxO
+UTXO_NUM="10000"
+jq -nc --arg addr "$FAUCET_ADDR" --argjson n "$UTXO_NUM" \
+  '[range($n) | { ($addr): 50200000 }]'  | jq '.' > rewards.json
+
+NOMENU=true scripts/distribute.py \
+  --testnet-magic "$TESTNET_MAGIC" \
+  --signing-key-file "$PAYMENT_KEY.skey" \
+  --address "$(cat "$PAYMENT_KEY.addr")" \
+  --payments-json rewards.json
+
+cardano-cli debug transaction view --tx-file tx-payments-0-99.txsigned | less
+
+# shellcheck disable=SC2045
+for i in $(ls -tr1 tx-payments*.txsigned); do
+  echo "Submitting: $i"
+  cardano-cli latest transaction submit --tx-file "$i"
+  echo
+done
+
+watch cardano-cli query tx-mempool info
+cardano-cli query utxo --address "$FAUCET_ADDR" | jq length
+rm ./*.{txsigned,txbody}
+
 UTXO_NUM="500"
 jq -nc --arg addr "$FAUCET_ADDR" --argjson n "$UTXO_NUM" \
   '[range($n) | { ($addr): 10000000 }]'  | jq '.' > delegation.json
