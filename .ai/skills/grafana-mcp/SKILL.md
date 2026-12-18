@@ -1,9 +1,9 @@
 ---
 name: grafana-mcp
-description: Queries the playground Grafana's Loki logs, Mimir metrics, dashboards and the leios db-sync Postgres read-only through the grafana MCP server. Use when investigating node behavior, cardano network forks, block production, log events, metrics or leios on-chain data instead of asking the user for manual Grafana exports. Requires the user's own Grafana token.
+description: Queries this cluster's Grafana Loki logs, Mimir metrics, dashboards and any db-sync Postgres datasources read-only through the grafana MCP server. Use when investigating node behavior, cardano network forks, block production, log events, metrics or on-chain data instead of asking the user for manual Grafana exports. Requires the user's own Grafana token.
 ---
 
-# Playground Grafana: Loki, Mimir, db-sync
+# Cluster Grafana: Loki, Mimir, db-sync
 
 The `grafana` MCP server is read-only by design: missing write, alerting or annotation
 tools are intended, so report the limitation rather than asking for wider scope.
@@ -16,9 +16,9 @@ and preferably `instance`.
 
 If the `grafana` tools are missing or fail to authenticate:
 
-1. Each user needs their own Viewer service account token from the playground Grafana
-   (Administration → Users and access → Service accounts; a Grafana admin creates one if
-   they can't). Ask the user to save it with `just ai-grafana-mcp-token`.
+1. Each user needs their own Viewer service account token from this cluster's Grafana,
+   `GRAFANA_URL` in `.mcp.json` (Administration → Users and access → Service accounts; a
+   Grafana admin creates one if they can't). Ask the user to save it with `just ai-grafana-mcp-token`.
 2. Ask the user to run `/mcp` and choose **Reconnect** for `grafana`; MCP does not retry on
    its own. A sandboxed session needs `nix` and the Nix daemon, and the first start after a
    version bump builds the server.
@@ -35,6 +35,11 @@ them; environments come and go.
 
 Node logs: `{environment="<env>", systemd_unit="cardano-node.service", instance=~"<env>.-(bp|rel).*"}`
 
+Leios node logs are ingested twice on purpose, so unpinned counts double:
+`service_name="systemd-journal"` is the raw line, kept because parsing loses fields
+(`at`, `host`, `thread`), and `service_name=~"cardano-node.*"` is the parsed copy, with
+`ns`, `kind` and `sev` as labels and only `data` as the line. Pin one `service_name`.
+
 ## Logs
 
 `mcp__grafana__query_loki_logs` returns at most 100 lines per call, and that many JSON lines
@@ -49,7 +54,7 @@ cardano-node line filters (new tracing system):
 
 - Chain selection: `|~ "AddedToCurrentChain|SwitchedToAFork|TrySwitchToAFork|IgnoreBlock"`
 - Forging: `|~ "TraceNodeIsLeader|TraceForgedBlock|TraceAdoptedBlock"`
-- Leios: trace names change between node versions, and hosts can run different versions, so list
+- Leios networks: trace names change between node versions, and hosts can run different versions, so list
   the current ones first (JSON logs, instant query), then filter on those with `|=`:
   `sum by (trace) (count_over_time({environment="<env>", systemd_unit="cardano-node.service", instance="<host>"} |= "Leios" | regexp "\"ns\":\"(?P<trace>[^\"]+)\"" [1h]))`.
   Per-vote traces are very high volume.
@@ -88,15 +93,17 @@ Dashboards hold tested PromQL, LogQL and SQL. Read them with
 interval variables such as `$rate_interval_mimic`, e.g. `"4m"`), then run the
 `processedQuery` with the matching query tool.
 
-## db-sync (leios only)
+## db-sync
 
-`dbsync-leios` (uid `afw6ogqt5l728f`) is the `cexplorer` database on `<dbsync-host>`,
-queried by Grafana as a `pg_read_all_data` role. Use `mcp__grafana__query_sql`; it appends
-`LIMIT 100` when a query has none (max 1000) and supports `$__timeFilter(col)`.
+Find db-sync Postgres datasources and their uids with `mcp__grafana__list_datasources`;
+there may be none. Each is a db-sync `cexplorer` database queried by Grafana as a
+`pg_read_all_data` role. Use `mcp__grafana__query_sql`; it appends `LIMIT 100` when a query
+has none (max 1000) and supports `$__timeFilter(col)`.
 
-- Leios additions to the standard schema: `leios_committee`, `leios_cert_signer`.
-- The `cardano-leios-iog-stake` dashboard holds working queries over them; its panels
-  use a `$dbsync` datasource variable, so pass `dbsync: afw6ogqt5l728f`.
+- Leios db-sync adds `leios_committee` and `leios_cert_signer` to the standard schema; the
+  `cardano-leios-iog-stake` dashboard holds working queries over them.
+- Dashboard panels that use a `$dbsync` datasource variable need it passed as the uid,
+  e.g. `dbsync: <uid>`.
 - `tx`, `tx_out`, `tx_in`, `ma_tx_out` are large: filter on indexed columns
   (`block_id`, `tx_id`, `block.time`, `block.epoch_no`) and avoid unbounded joins or
   `count(*)` over them. There is no statement timeout on this role.

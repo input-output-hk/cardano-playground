@@ -146,13 +146,19 @@ ai-grafana-mcp:
 
 
 # Prompts for and sets up your Grafana service account token for the grafana MCP server
-aiGrafanaUrl := "https://playground.monitoring.aws.iohkdev.io"
-aiGrafanaMcpTokenFile := home_directory() / ".config/grafana-mcp/playground-token"
 ai-grafana-mcp-token:
   #!/usr/bin/env bash
   set -euo pipefail
-  url={{ quote(aiGrafanaUrl) }}
-  file={{ quote(aiGrafanaMcpTokenFile) }}
+  # URL and token file come from .mcp.json, which configures the server itself,
+  # so the token is always checked against and saved for the same deployment.
+  cfg={{ quote(justfile_directory() / ".mcp.json") }}
+  url=$(jq -er '.mcpServers.grafana.env.GRAFANA_URL' "$cfg")
+  file=$(jq -er '.mcpServers.grafana.env.GRAFANA_SERVICE_ACCOUNT_TOKEN_FILE' "$cfg")
+  file=${file//'${HOME}'/$HOME}
+  if [[ $url == *"<"* || $file == *"<"* ]]; then
+    echo "Fill in the grafana placeholders in $cfg first." >&2
+    exit 1
+  fi
 
   read -rsp "Grafana service account token for $url: " token
   echo

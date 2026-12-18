@@ -9,9 +9,9 @@ tools:
   - dashboard
   - navigation
   - sql
+  allow:
   # query_sql passes SQL through unfiltered; safe only while the db-sync
   # datasource's postgres role is read-only (pg_read_all_data).
-  allow:
   - query_sql
   deny:
   - list_dashboard_versions  # requires write
