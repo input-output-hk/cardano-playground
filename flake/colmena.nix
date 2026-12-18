@@ -599,10 +599,13 @@ in
         nixosModules.profile-metsuke-agent
       ];
 
+      # Pause scheduled load during the respin. Set to true to resume both generators.
+      leiosLoadEnabled = false;
+
       leiosCentrifuge.imports = [
         nixosModules.cardano-tx-centrifuge
-        nixosModules.profile-leios-tx-centrifuge
         {
+          imports = optional leiosLoadEnabled nixosModules.profile-leios-tx-centrifuge;
           services.cardano-tx-centrifuge = {
             # Two hours on, two hours off, aligned with all firehoses in UTC.
             continuous = false;
@@ -640,8 +643,10 @@ in
       # tx-firehose exits when the startup UTxO query comes back empty.
       leiosFirehose.imports = [
         nixosModules.cardano-tx-firehose
-        nixosModules.profile-leios-tx-firehose
-        {services.cardano-tx-firehose.tps = 100;}
+        {
+          imports = optional leiosLoadEnabled nixosModules.profile-leios-tx-firehose;
+          services.cardano-tx-firehose.tps = 100;
+        }
       ];
 
       leiosFilesNginx.imports = [
