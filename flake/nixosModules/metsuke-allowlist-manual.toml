@@ -4,9 +4,9 @@
 # [:alnum:] and [-_.].
 #
 [ingest.allowlist]
-pool1288vkk9yjr63aax4nujtsflrtg3qfxjnlmcpejqh9lxe2z6j862 = "IOG1"
-pool1ggs9t9sk7c9raz6ml7fdu6vq9sz26z0vaecg6mxqp49vjc2dh7a = "IOG2"
-pool1gg4yaxzfcn04wrcw0qrdrzck3fx25wvruz583h5m7pqr5wkvtss = "IOG3"
+pool1fzp27mlvv7j2ryrtvj8fr85wqgv8xc973ay7dsz7rxu0kaf0k7m = "IOG1"
+pool1t3hynnf28q3fqzd9rd8cc5zsetw5jn0g2luun2p5nxjpv2ldj8n = "IOG2"
+pool18yws7k8xtt45f9l52f5dj3pa6n3wgyerspu5svkkeeaexd47gpv = "IOG3"
 pool1l20skdxvpczndr9zlw9sqlgd3c09uv8xat0zwf5mw6hhu3ra39w = "jl-test"
 pool1zfx7fgqsrk8g26fkf2tv28az5sj3sc6vs0p8h255gfahccqfa7e = "jb-test"
 pool1qrk3v8qsuzpwmr38mf5q3z4rmsxmg979hlx0yahhe2je5qdpshc = "sn-test"
