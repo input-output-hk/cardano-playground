@@ -1,4 +1,4 @@
-# Files and directories which are never ported upstream by downstream-diff-all.
+# Files and directories which are never ported to the template by project-to-template.
 # One git pathspec per line; '*' wildcards match across '/'; a bare directory
 # path excludes everything beneath it. '#' comment lines are ignored.
 .ai/skills/leios-repair
