@@ -37,7 +37,7 @@ source scripts/playground/leios-pin.sh
 cardano-node --version
 cardano-node-ng --version
 
-# Expect leios currently at 11.2.2.0
+# Expect leios currently at 11.8.0.0
 cardano-cli --version
 cardano-cli-ng --version
 
@@ -68,8 +68,8 @@ export SLOT_LENGTH="1000"
 # At 6 hr epochs, there are 4 epochs per day.
 # Also consider that after registering pools with BLS keys, at least 2 epoch
 # rollovers need to over before leios EBs can be certified
-export START_TIME="2026-10-18T00:00:00Z"
-export IPFS_GATEWAY_URI="https://gateway.pinata.cloud"
+export START_TIME="2026-12-18T00:00:00Z"
+export IPFS_GATEWAY_URI="https://ipfs.filebase.io"
 export USE_GUARDRAILS="true"
 export ERA_CMD=dijkstra
 
@@ -114,20 +114,24 @@ export DREP_DEPOSIT="500000000"
 export GOV_ACTION_DEPOSIT="100000000000"
 export VOTING_POWER="1000000000000"
 
-# Conway constitution specifics for genesis file embedding
-# Use a final constitution copy from mainnet to indicate when we are no longer using an interim constitution.
-export SCRIPT_FILE_URL="https://book.play.dev.cardano.org/environments-pre/leios/guardrails-script.plutus"
-export CONSTITUTION_ANCHOR_DATAHASH="2a61e2f4b63442978140c77a70daab3961b22b12b63b13949a390c097214d1c5"
-export CONSTITUTION_ANCHOR_URL="ipfs://bafkreiazhhawe7sjwuthcfgl3mmv2swec7sukvclu3oli7qdyz4uhhuvmy"
-export CONSTITUTION_SCRIPT="e3172285605e502bde008a7efe2b2eec516958b7bae911947a5c9373"
+# Dijkstra constitution specifics for genesis file embedding
+# Use a CAP supplied constitution copy.
+#
+# curl -fsSL https://cap-portal-api.onrender.com/constitution/cap-12-proposed.md \
+#  | jq -ej '.content' > constitution-dijkstra-cap-12-v11.md
+export SCRIPT_FILE="$PWD/docs/environments-pre/leios/guardrails-script.plutus"
+# export SCRIPT_FILE_URL="https://book.play.dev.cardano.org/environments-pre/leios/guardrails-script.plutus"
+export CONSTITUTION_ANCHOR_DATAHASH="40af0e9af3ab5fc5f10fa36bf4b15a627de186347efa0f420c8c4f96a4062fdd"
+export CONSTITUTION_ANCHOR_URL="ipfs://bafkreigl5aesgduqv4zmx6cl6tmo6bi3d4e322bbzoacy6esldx4n4szmi"
+export CONSTITUTION_SCRIPT="e623a8691d4dbff81fac6c1c231d0482f1f20a9e6afe4d021b104977"
 
 # New Leios required env vars:
 # The old leios at 10.5.1 glibc required faketime adjustment.
 # The new leios remake at 11.1.0 does not require faketime glibc adjustment.
 # export FAKETIME_FLAKE="github:nixos/nixpkgs/nixos-23.05"
 
-# Leios is now rebased on 11.1.0 so take the latest testnet-template.
-export TEMPLATE_DIR="$(nix eval --raw --impure --expr "let f = builtins.getFlake \"github:input-output-hk/iohk-nix/jl/node-11.2\"; in f.outPath")/cardano-lib/testnet-template"
+# Leios is now rebased on 11.3.0 so take the latest testnet-template.
+export TEMPLATE_DIR="$(nix eval --raw --impure --expr "let f = builtins.getFlake \"github:input-output-hk/iohk-nix/jl/node-11.3\"; in f.outPath")/cardano-lib/testnet-template"
 
 nix run .#job-gen-custom-node-config-data-ng
 
@@ -144,15 +148,36 @@ POOL_NAMES="${ENV}3-bp-c-1" \
 STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}3" \
 nix run .#job-create-stake-pool-keys
 
-BOOTSTRAP_CREDS=$(cat "$KEY_DIR"/bootstrap-pool/bulk.creds.bootstrap.json)
+# w51 accepts [opcert, VRF, KES] with an optional fourth BLS signing key per pool.
 (
-  jq -r '.[]' <<< "$BOOTSTRAP_CREDS"
-  jq -r '.[]' <<< "$(cat "$GENESIS_DIR/groups/${ENV}1/no-deploy/bulk.creds.pools.json")"
-  jq -r '.[]' <<< "$(cat "$GENESIS_DIR/groups/${ENV}2/no-deploy/bulk.creds.pools.json")"
-  jq -r '.[]' <<< "$(cat "$GENESIS_DIR/groups/${ENV}3/no-deploy/bulk.creds.pools.json")"
-) | jq -s > "$BULK_CREDS"
+  set -euo pipefail
+  tmp=$(mktemp "$BULK_CREDS.XXXXXX")
+  trap 'rm -f -- "$tmp"' EXIT
 
-# This is to adjust the starting conway genesis to match preview closely
+  bulk_entry() {
+    local files=("$1" "$2" "$3")
+    if [[ -f "$4" ]]; then
+      files+=("$4")
+    fi
+    jq -se --argjson count "${#files[@]}" '
+      if length == $count and all(.[]; .cborHex | length > 0)
+         and ($count == 3 or (.[3].type | startswith("BlsSigningKey")))
+      then . else error("Invalid bulk credential entry for " + input_filename) end
+    ' "${files[@]}"
+  }
+
+  {
+    bulk_entry "$KEY_DIR/bootstrap-pool/"{opcert.cert,vrf.skey,kes.skey,bls.skey}
+    for pool in "${ENV}1-bp-a-1" "${ENV}2-bp-b-1" "${ENV}3-bp-c-1"; do
+      prefix="$GENESIS_DIR/groups/${pool%%-bp-*}/deploy/$pool"
+      bulk_entry "$prefix"{.opcert,-vrf.skey,-kes.skey,-bls.skey}
+    done
+  } | jq -s . > "$tmp"
+  chmod 600 "$tmp"
+  mv -f -- "$tmp" "$BULK_CREDS"
+)
+
+# This is to adjust the starting conway genesis file to match preview closely
 # without having to parameterize the nix job-gen-custom-node-config-data-ng
 # helper extensively. Our starting genesis is still customized slightly with
 # committeeMinSize at 3 and committeeMaxTerm length at the guardrails maximum.
@@ -198,11 +223,23 @@ jq -S --argjson snapInterval "$((40 * SECURITY_PARAM))" \
   '.ExperimentalHardForksEnabled = true
   | .LedgerDB.Snapshots.SnapshotInterval = $snapInterval
   | .TestDijkstraHardForkAtEpoch = 0
-  | .TraceOptions *= {
-      "Consensus.LeiosKernel": {"maxFrequency": 0, "severity": "Debug"},
-      "Consensus.LeiosPeer": {"maxFrequency": 0, "severity": "Debug"},
-      "LeiosFetch.Remote": {"maxFrequency": 0, "severity": "Debug"},
-      "LeiosNotify.Remote": {"maxFrequency": 0, "severity": "Debug"}
+  | .EgressBudgetMbps = 250
+  | .LeiosAdaptiveEndorsements.Enabled = true
+  | .PreparedForging = true
+  | .TxSubmissionLogicVersion = "TxSubmissionLogicV2"
+  | del(.PreparedForgingLeadSlots, .TraceOptions["Consensus.LeiosKernel"], .TraceOptions["Consensus.LeiosPeer"])
+  | .TraceOptions[""].backends |= map(if startswith("Stdout ") then "Stdout MachineFormat" else . end)
+  | .TraceOptions += {
+      "ChainDB.AddBlockEvent.AddedToCurrentChain": {"detail": "DDetailed"},
+      "ChainDB.AddBlockEvent.SwitchedToAFork": {"detail": "DDetailed"},
+      "Leios": {"severity": "Info"},
+      "Leios.VoteState.VoteAdded": {"severity": "Debug"},
+      "LeiosDB": {"severity": "Debug"},
+      "LeiosFetch.Client": {"severity": "Debug"},
+      "LeiosFetch.Remote": {"severity": "Notice"},
+      "LeiosFetch.Server": {"severity": "Debug"},
+      "LeiosNotify.Remote": {"severity": "Notice"},
+      "LeiosNotify.Remote.Receive.BlockAnnouncement": {"severity": "Debug"}
     }' \
   "$DATA_DIR/node-config.json" \
   | sponge "$DATA_DIR/node-config.json"
@@ -316,6 +353,11 @@ vi -d \
   <(jq -S < scripts/cost-models/vanrossem-parameters-pv11-prep.json) \
   <(cardano-cli query protocol-parameters | jq -S .costModels)
 
+# Plutus v4 can be checked with:
+vi -d \
+  <(jq -S .plutusV4CostModel < workbench/custom/rundir/dijkstra-genesis.json) \
+  <(cardano-cli query protocol-parameters | jq -S .costModels.PlutusV4)
+
 # OPTIONAL: Test a pparams update to exercise a new guardrails script prior to live network push
 # echo "Submitting a Dijkstra protocol parameters update action..."
 # PROPOSAL_ARGS=("--max-endorser-block-txs-size" "3000000" "--max-endorser-block-references-size" "300000")
@@ -418,7 +460,7 @@ NOMENU=true scripts/distribute.py \
   --address "$(cat "$PAYMENT_KEY.addr")" \
   --payments-json rewards.json
 
-cardano-cli debug transaction view --tx-file tx-payments-0-99.txsigned
+cardano-cli debug transaction view --tx-file tx-payments-0-99.txsigned | less
 
 # shellcheck disable=SC2045
 for i in $(ls -tr1 tx-payments*.txsigned); do
@@ -441,7 +483,7 @@ NOMENU=true scripts/distribute.py \
   --address "$(cat "$PAYMENT_KEY.addr")" \
   --payments-json delegation.json
 
-cardano-cli debug transaction view --tx-file tx-payments-0-99.txsigned
+cardano-cli debug transaction view --tx-file tx-payments-0-99.txsigned | less
 
 # shellcheck disable=SC2045
 for i in $(ls -tr1 tx-payments*.txsigned); do
@@ -454,12 +496,13 @@ watch cardano-cli query tx-mempool info
 cardano-cli query utxo --address "$FAUCET_ADDR" | jq length
 rm ./*.{txsigned,txbody}
 
+# Setup the faucet stakepool delegation
 NOMENU=true scripts/setup-delegation-accounts.py \
   --testnet-magic "$TESTNET_MAGIC" \
   --signing-key-file "$PAYMENT_KEY.skey" \
   --wallet-mnemonic <(echo "$FAUCET_MNEMONIC") \
-  --delegation-amount "$FAUCET_DELEGATION" \
-  --num-accounts 500
+  --num-accounts 500 \
+  --delegation-amount "$FAUCET_DELEGATION"
 
 watch cardano-cli query tx-mempool info
 cardano-cli dijkstra query utxo --whole-utxo | fx
@@ -504,21 +547,21 @@ cardano-cli query utxo --address "$CENTRIFUGE_ADDR" | jq length
 # Calculate slots to realtime + offset and synthesize:
 # Datetime of last logline converted to timestamp
 # [2026-10-18 12:25:29.0034Z]
-date -d '2026-10-18T18:43:19Z' +%s
-1792348999
+date -d '2026-12-18T14:01:01Z' +%s
+1797602461
 
 # Target realtime + offset to migrate state to remote machines
-date -d '2026-10-19T19:45:00Z' +%s
-1792439100
+date -d '2026-12-18T16:30:00Z' +%s
+1797611400
 
 # Slots to synth:
-echo $((1792439100 - 1792348999))
-90101
+echo $((1797611400 - 1797602461))
+8939
 
-synth-slots 90101
+synth-slots 8939
 
 # Test slightly before the target tip and verify the tip is there by seeing
 # `current tip is in the future` msgs.
-run-node-faketime "2026-10-19T19:43:00Z"
+run-node-faketime "2026-12-18T16:25:00Z"
 
 # Migrate state to remote target(s) and continue the respin.

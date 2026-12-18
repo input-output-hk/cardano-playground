@@ -116,6 +116,7 @@ export VOTING_POWER="1000000000000"
 
 # Conway constitution specifics for genesis file embedding
 # Use a final constitution copy from mainnet to indicate when we are no longer using an interim constitution.
+# export SCRIPT_FILE="$PWD/docs/environments-pre/leios/guardrails-script.plutus"
 export SCRIPT_FILE_URL="https://book.play.dev.cardano.org/environments/mainnet/guardrails-script.plutus"
 export CONSTITUTION_ANCHOR_DATAHASH="2a61e2f4b63442978140c77a70daab3961b22b12b63b13949a390c097214d1c5"
 export CONSTITUTION_ANCHOR_URL="ipfs://bafkreiazhhawe7sjwuthcfgl3mmv2swec7sukvclu3oli7qdyz4uhhuvmy"
@@ -144,15 +145,36 @@ POOL_NAMES="${ENV}3-bp-c-1" \
 STAKE_POOL_DIR="$GENESIS_DIR/groups/${ENV}3" \
 nix run .#job-create-stake-pool-keys
 
-BOOTSTRAP_CREDS=$(cat "$KEY_DIR"/bootstrap-pool/bulk.creds.bootstrap.json)
+# w51 accepts [opcert, VRF, KES] with an optional fourth BLS signing key per pool.
 (
-  jq -r '.[]' <<< "$BOOTSTRAP_CREDS"
-  jq -r '.[]' <<< "$(cat "$GENESIS_DIR/groups/${ENV}1/no-deploy/bulk.creds.pools.json")"
-  jq -r '.[]' <<< "$(cat "$GENESIS_DIR/groups/${ENV}2/no-deploy/bulk.creds.pools.json")"
-  jq -r '.[]' <<< "$(cat "$GENESIS_DIR/groups/${ENV}3/no-deploy/bulk.creds.pools.json")"
-) | jq -s > "$BULK_CREDS"
+  set -euo pipefail
+  tmp=$(mktemp "$BULK_CREDS.XXXXXX")
+  trap 'rm -f -- "$tmp"' EXIT
 
-# This is to adjust the starting conway genesis to match preview closely
+  bulk_entry() {
+    local files=("$1" "$2" "$3")
+    if [[ -f "$4" ]]; then
+      files+=("$4")
+    fi
+    jq -se --argjson count "${#files[@]}" '
+      if length == $count and all(.[]; .cborHex | length > 0)
+         and ($count == 3 or (.[3].type | startswith("BlsSigningKey")))
+      then . else error("Invalid bulk credential entry for " + input_filename) end
+    ' "${files[@]}"
+  }
+
+  {
+    bulk_entry "$KEY_DIR/bootstrap-pool/"{opcert.cert,vrf.skey,kes.skey,bls.skey}
+    for pool in "${ENV}1-bp-a-1" "${ENV}2-bp-b-1" "${ENV}3-bp-c-1"; do
+      prefix="$GENESIS_DIR/groups/${pool%%-bp-*}/deploy/$pool"
+      bulk_entry "$prefix"{.opcert,-vrf.skey,-kes.skey,-bls.skey}
+    done
+  } | jq -s . > "$tmp"
+  chmod 600 "$tmp"
+  mv -f -- "$tmp" "$BULK_CREDS"
+)
+
+# This is to adjust the starting conway genesis file to match preview closely
 # without having to parameterize the nix job-gen-custom-node-config-data-ng
 # helper extensively. Our starting genesis is still customized slightly with
 # committeeMinSize at 3 and committeeMaxTerm length at the guardrails maximum.
@@ -196,19 +218,29 @@ jq -S --slurpfile costModels scripts/cost-models/vanrossem-parameters-pv11-prep.
 #
 # If forking directly to Dijkstra, the following will need to be added:
 #   - | .TestDijkstraHardForkAtEpoch = 0
-#
 jq -S --argjson snapInterval "$((40 * SECURITY_PARAM))" \
   '.ExperimentalHardForksEnabled = true
   | .LedgerDB.Snapshots.SnapshotInterval = $snapInterval
-  | .TraceOptions *= {
-      "Consensus.LeiosKernel": {"maxFrequency": 0, "severity": "Debug"},
-      "Consensus.LeiosPeer": {"maxFrequency": 0, "severity": "Debug"},
-      "LeiosFetch.Remote": {"maxFrequency": 0, "severity": "Debug"},
-      "LeiosNotify.Remote": {"maxFrequency": 0, "severity": "Debug"}
+  | .EgressBudgetMbps = 250
+  | .LeiosAdaptiveEndorsements.Enabled = true
+  | .PreparedForging = true
+  | .TxSubmissionLogicVersion = "TxSubmissionLogicV2"
+  | del(.PreparedForgingLeadSlots, .TraceOptions["Consensus.LeiosKernel"], .TraceOptions["Consensus.LeiosPeer"])
+  | .TraceOptions[""].backends |= map(if startswith("Stdout ") then "Stdout MachineFormat" else . end)
+  | .TraceOptions += {
+      "ChainDB.AddBlockEvent.AddedToCurrentChain": {"detail": "DDetailed"},
+      "ChainDB.AddBlockEvent.SwitchedToAFork": {"detail": "DDetailed"},
+      "Leios": {"severity": "Info"},
+      "Leios.VoteState.VoteAdded": {"severity": "Debug"},
+      "LeiosDB": {"severity": "Debug"},
+      "LeiosFetch.Client": {"severity": "Debug"},
+      "LeiosFetch.Remote": {"severity": "Notice"},
+      "LeiosFetch.Server": {"severity": "Debug"},
+      "LeiosNotify.Remote": {"severity": "Notice"},
+      "LeiosNotify.Remote.Receive.BlockAnnouncement": {"severity": "Debug"}
     }' \
   "$DATA_DIR/node-config.json" \
   | sponge "$DATA_DIR/node-config.json"
-
 
 # Update genesis hashes in node config after modifying the genesis files.
 #
