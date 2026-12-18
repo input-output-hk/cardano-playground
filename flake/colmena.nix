@@ -166,6 +166,10 @@ in
           services.cardano-node = {
             immutableDatabasePath = config.services.cardano-node.databasePath 0;
             volatileDatabasePath = "/ephemeral/cardano-node/${config.services.cardano-node.dbPrefix 0}";
+
+            # Let internal nodes bootstrap and recover when fewer than three
+            # big ledger peers are available for GenesisMode.
+            extraNodeConfig.ConsensusMode = "PraosMode";
           };
 
           systemd.services.cardano-node = {
