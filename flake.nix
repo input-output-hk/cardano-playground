@@ -11,7 +11,7 @@
 
     # Extra pins
     # Temporary release-branch testing on mainnet1-rel-a-1 only.
-    cardano-node-leios.url = "github:input-output-hk/ouroboros-leios?ref=refs/tags/rc-2026w50";
+    cardano-node-leios.url = "github:input-output-hk/ouroboros-leios?ref=refs/tags/rc-2026w51";
     cardano-node-leios-ng.follows = "cardano-node-leios";
 
     # IPE/eventlog and ghc-debug builds for selected diagnostic relays only.
@@ -32,7 +32,7 @@
       flake = false;
     };
 
-    cardano-node-leios-bench.url = "github:IntersectMBO/cardano-node/jl/leios-w49a";
+    cardano-node-leios-bench.url = "github:IntersectMBO/cardano-node/jl/leios-w51";
     cardano-db-sync-leios.url = "github:IntersectMBO/cardano-db-sync/leios-w49";
     cardano-db-sync-dijkstra.url = "github:IntersectMBO/cardano-db-sync/dijkstra-0-0";
     metsuke.url = "github:input-output-hk/metsuke/server-v0.3.3";
