@@ -12,7 +12,7 @@ time**. This skill is the diagnose→fix playbook.
 
 - **Access** is via the **`cluster-ssh`** skill (ControlMaster sockets + `/tmp/sshw`, `wush` for
   host-to-host bulk transfer). Read it first; this skill assumes `bash /tmp/sshw <host> '<cmd>'` works.
-- **Telemetry** is via the **`monitoring-query`** skill (Loki/Mimir) — use it for the fleet-wide
+- **Telemetry** is via the **`grafana-mcp`** skill (Loki/Mimir) — use it for the fleet-wide
   first look (block heights, EB counters, density) before going on-host.
 - **Read-only by default.** The reseed steps here **mutate** a node — confirm with the SRE first
   (see *Mutation policy*).
@@ -60,7 +60,7 @@ bash /tmp/sshw leios3-bp-c-1 'journalctl -u cardano-node --no-pager -S "8 min ag
 ```
 
 **c) EB-production stall** (a *different* failure — NOT a fork). A BP can be on the main chain for RBs
-yet stop forging **endorser blocks**. Compare the counter across BPs (Mimir / monitoring-query):
+yet stop forging **endorser blocks**. Compare the counter across BPs (Mimir / grafana-mcp):
 `cardano_node_metrics_Forge_endorser_block_total_count_counter{environment="leios",instance=~".*-bp-.*"}`
 — a flat line while peers climb (~3 EB/hr/pool) = EB stall. **Do NOT reseed for this** (the RB chain
 is fine); investigate the EB-forge path / restart as a last resort.

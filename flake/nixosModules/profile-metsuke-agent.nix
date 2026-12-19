@@ -21,7 +21,7 @@ flake: {
     # Which pool a producer runs. The generated allowlist says which pools may
     # submit at all, not which host holds which, and the id itself is only on
     # disk sops-encrypted, so this mapping has nowhere else to live.
-    poolIds."leios1-bp-a-1" = "pool14y8sp4qf6p2a06e5w26rqcvwmf62jp40jt3059m72mxw58y5rqy";
+    poolIds."leios1-bp-a-1" = "pool1fzp27mlvv7j2ryrtvj8fr85wqgv8xc973ay7dsz7rxu0kaf0k7m";
 
     poolId =
       poolIds.${name}

@@ -4,14 +4,17 @@ The Musashi Testnet (MusashiNet) is a prototype environment for evaluating
 the Ouroboros Leios protocol extension.  It is an advanced environment intended
 for testing and not for production use.
 
-The latest version available is the `ouroboros-leios` prototype build
-[`prototype-2026w40a`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/prototype-2026w40a).
+The latest version available is the `ouroboros-leios` release candidate build
+[`rc-2026w51`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51).
 
 Network magic: `164`
 
 #### Configuration files
 
-Compatible with the `ouroboros-leios` prototype build [`prototype-2026w40a`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/prototype-2026w40a)
+Compatible with the `ouroboros-leios` release candidate build [`rc-2026w51`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51)
+
+MusashiNet started a new chain on 18 December 2026.  If you ran a node on
+the previous chain, use the files below and start with a fresh database.
 
 ```
 NOTE:
@@ -32,11 +35,13 @@ NOTE:
 - [Alonzo Genesis](environments-pre/leios/alonzo-genesis.json)
 - [Conway Genesis](environments-pre/leios/conway-genesis.json)
 - [Dijkstra Genesis](environments-pre/leios/dijkstra-genesis.json)
+- [Compiled guardrails script](environments-pre/leios/guardrails-script.plutus)
 
 #### Consensus Mode
 
-The Musashi Testnet currently runs in Praos consensus mode.  The node config's
-`ConsensusMode` option is set to `PraosMode`.
+The supplied node configuration sets `ConsensusMode` to `GenesisMode`.
+Keep `peer-snapshot.json` alongside `topology.json` so the node can load
+the peer snapshot.
 
 #### Additional Information
 

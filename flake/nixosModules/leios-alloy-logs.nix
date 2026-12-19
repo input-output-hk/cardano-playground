@@ -2,10 +2,10 @@
 #
 # Cardinality-bounded leios alloy log pipeline for the leios dashboards, built
 # from per-service Alloy `declare` MODULES (Pattern B: fan-out + drop-first at
-# the service boundary; the node sub-facets voting/call-trace are chained so each
-# node line is written exactly once).
+# the service boundary; the node stages for voting, diffusion and call tracing
+# run in sequence so the pipeline writes each node line once).
 #
-# The five enrichment modules are the SHARED source of truth, imported via
+# The six enrichment modules are the SHARED source of truth, imported via
 # import.file from the leios-observability flake input
 # (ouroboros-leios demo/proto-devnet/config/alloy-modules/*.alloy) -- the SAME files the
 # ouroboros-leios proto-devnet stack uses. Only the FRONT-END below differs per
@@ -18,16 +18,13 @@
 # = the raw trace JSON) to loki.process.leios_route via extraJournalReceivers, so
 # this side needs no raw write and no envelope unwrap.
 #
-# Cardinality policy. The indexed labels are service, ns, sev, kind, event, name,
-# thread, and voterId on cast votes only; each is deliberately indexed for Explore
-# performance and each is bounded by something structural -- a fixed vocabulary in
-# the node, or the pools one node votes for.
+# Index voterId only on local casts (Leios.Voting.Voted). A receiver
+# accepts votes from the full committee, so read each VoteAdded seat
+# from the log body at query time. NotVoted indexes a bounded reason
+# class and keeps the complete reason in the body.
 #
-# What must never be labelled is anything bounded by the chain instead: rbHash and
-# ebHash are one value per block, voterId across the whole committee is one per
-# seat and reassigned every epoch, and stack is unbounded. Those stay in the line
-# for query-time `| json`, which also keeps them off the derived counters, since
-# stage.metrics inherits whatever labels are set when it runs.
+# Keep per-block hashes, peer connections and call stacks in the body.
+# stage.metrics inherits the stream labels present when it runs.
 #
 # host is not labelled because it duplicates the base instance label.
 #
@@ -38,7 +35,7 @@
 # running, so an environment can switch centrifuge<->firehose (or neither) with
 # no config change. Today playground runs cardano-tx-centrifuge.service.
 #
-# Loki-derived counters are named leios_logmetrics_{,leios_,call_}* per service.
+# All derived metrics use the leios_logmetrics_ prefix.
 {inputs, ...}: {
   flake.nixosModules.leios-alloy-logs = {
     config,
