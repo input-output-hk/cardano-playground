@@ -24,4 +24,4 @@ _Use the nagivation panel on the left to explore [The Cardano Book][book]._
 
 <br />
 
-<center><sub><sup><span style="color:lightgray; font-style:italic">11e06f70d38017f9df30953b5c1b547d486fd7e9</span></sup></sub></center>
+<center><sub><sup><span style="color:lightgray; font-style:italic">85df264709c8f3d983958115074b73e35a656a3c</span></sup></sub></center>
