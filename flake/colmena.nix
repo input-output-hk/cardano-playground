@@ -620,8 +620,8 @@ in
         nixosModules.profile-metsuke-agent
       ];
 
-      # Pause scheduled load during the respin. Set to true to resume both generators.
-      leiosLoadEnabled = false;
+      # Scheduled load across Centrifuge and three firehoses, 12 TPS each (48 TPS total).
+      leiosLoadEnabled = true;
 
       leiosCentrifuge.imports = [
         nixosModules.cardano-tx-centrifuge
@@ -634,7 +634,7 @@ in
             stopOnCalendar = "02/4:00:00 UTC";
             maxRuntimeSeconds = 7800; # Two-hour window plus a ten-minute backstop.
             settings = {
-              rate_limit.params.tps = 100;
+              rate_limit.params.tps = 12;
               # observers.local-follower.params.confirmation_depth = 3;
               workloads.synthetic-chain.targets = {
                 leios1-rel-a-1 = {
@@ -666,7 +666,7 @@ in
         nixosModules.cardano-tx-firehose
         {
           imports = optional leiosLoadEnabled nixosModules.profile-leios-tx-firehose;
-          services.cardano-tx-firehose.tps = 100;
+          services.cardano-tx-firehose.tps = 12;
         }
       ];
 
