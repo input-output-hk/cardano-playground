@@ -93,7 +93,7 @@ in
           ++ optionals (hasPrefix "leios" name) [amiZfs leiosLogging inputs.cardano-parts.nixosModules.profile-zfs-snapshots leiosSnapRetention]
           ++ optionals (hasPrefix "preview" name) [hiConn]
           ++ optionals (hasPrefix "preprod" name) [hiConn]
-          ++ optionals (hasPrefix "sanchonet" name) [noBPerf]
+          ++ optionals (hasPrefix "sanchonet" name) [node-sanchonet noBPerf]
           ++ optionals (hasPrefix "mainnet" name) [];
 
         cardano-parts.cluster.group = config.flake.cardano-parts.cluster.groups.${name};
@@ -143,15 +143,12 @@ in
       # node-pre-mem-opt = mkCustomNodePre "cardano-node-11-2-0-memOpt";
       # node-pre-11-2-x = mkCustomNodePre "cardano-node-11-2-x";
 
-      node-leios = {config, ...}: let
-        # Ouroboros leios makes leios prototype packages available through its cardano-node-leios input
-        base = mkCustomNodePre "cardano-node-leios.inputs.cardano-node-leios";
-      in
+      node-leios = mkLeiosNode (mkCustomNodePre "cardano-node-leios.inputs.cardano-node-leios");
+
+      mkLeiosNode = base: {config, ...}:
         base
         // {
-          # `//` replaces a key outright, so concatenate rather than assign:
-          # base.imports carries node-pre and the leios package overrides, and
-          # assigning imports here would silently drop both.
+          # Preserve the selected node service and package imports.
           imports = base.imports ++ [nixosModules.leios-mempool-monitor];
 
           environment.systemPackages = [
@@ -210,6 +207,26 @@ in
             };
           };
         };
+
+      # One in-memory relay runs the stock 11.3 RC from cardano-parts.
+      node-leios-11-3 = {config, ...}: {
+        imports = [(mkLeiosNode node-pre) ccfg];
+
+        # Override the group's forced config only here. Stock 11.3 lacks the
+        # prototype's egress and adaptive endorsement options and uses the
+        # v4 spelling for transaction submission V2.
+        services.cardano-node.nodeConfig = mkOverride 40 (
+          removeAttrs config.cardano-parts.perNode.lib.cardanoLib.environments.leios.nodeConfig [
+            "EgressBudgetMbps"
+            "LeiosAdaptiveEndorsements"
+            "TxSubmissionLogicVersion"
+          ]
+          // {
+            MinNodeVersion = "11.3.0";
+            TxSubmissionLogic.V2 = {};
+          }
+        );
+      };
 
       # Leios next-release override
       # node-leios-ng = {
@@ -272,6 +289,10 @@ in
       #     })
       #   ];
       # };
+
+      # SanchoNet peers on 11.2.4 and 11.3.0 encode perasSupport differently in
+      # N2N v16. Use v15 until the remaining 11.2.4 peers have upgraded.
+      node-sanchonet.services.cardano-node.extraNodeConfig.ExperimentalProtocolsEnabled = false;
 
       node-dijkstra = {
         services.cardano-node = {
@@ -1588,7 +1609,7 @@ in
       preview1-faucet-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg faucet faucetReleasePin previewFaucet];};
 
       # Lsm and in-mem pre-release backend testing
-      preview1-test-a-1 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg lsm noBPerf dmqPreviewRelay];};
+      preview1-test-a-1 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node-pre ccfg lsm noBPerf dmqPreviewRelay];};
       preview1-test-a-2 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg noBPerf amiZfs logGc submit-api dmqPreviewRelay];};
       preview1-test-a-3 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg submit-api lsm noBPerf amiZfs];};
 
@@ -1648,7 +1669,7 @@ in
 
       leios2-bp-b-1 = {imports = [eu-west-1 r8id-xlarge (ebs 300) (group "leios2") node-leios leiosBp leiosTrustedPeer];};
       leios2-rel-b-1 = {imports = [eu-west-1 c6id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios2") node-leios leiosRel leiosFilesNginx (eRel ["leios1-rel-a-1" "leios3-rel-c-1"])];};
-      leios2-rel-b-2 = {imports = [eu-west-1 c6id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios2") node-leios leiosRel (eRel ["leios1-rel-a-2" "leios3-rel-c-2"])];};
+      leios2-rel-b-2 = {imports = [eu-west-1 c6id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios2") node-leios-11-3 leiosRel (eRel ["leios1-rel-a-2" "leios3-rel-c-2"])];};
       leios2-rel-b-3 = {imports = [eu-west-1 c6id-2xlarge (ebs 300) (nodeRamPct 70) (group "leios2") node-leios leiosRel (lsmPath "/ephemeral/cardano-node/lsm/") (eRel ["leios1-rel-a-3" "leios3-rel-c-3"])];};
 
       leios3-bp-c-1 = {imports = [us-east-2 c8id-2xlarge (ebs 300) (group "leios3") node-leios leiosBp leiosTrustedPeer (lsmPath "/ephemeral/cardano-node/lsm/")];};
