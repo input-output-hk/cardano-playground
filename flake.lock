@@ -7062,11 +7062,11 @@
         "utils": "utils_6"
       },
       "locked": {
-        "lastModified": 1797622140,
-        "narHash": "sha256-ITaxXYrgup5j4GmUd559trMecHOAaxThSw1sESs5dLk=",
+        "lastModified": 1797805455,
+        "narHash": "sha256-fp1U3XR8uJmF4q4yXdr1bBK0PekuKWL6z0+sU1kKk/k=",
         "owner": "IntersectMBO",
         "repo": "cardano-node",
-        "rev": "afd9f4f8abf194f86b10ae80897284b475b102bf",
+        "rev": "3c57218583158fd9d335185673ed7a008245a332",
         "type": "github"
       },
       "original": {
