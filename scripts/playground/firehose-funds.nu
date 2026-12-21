@@ -220,8 +220,8 @@ def submit-or-report [
     print $"    submit:  cardano-cli ($era) transaction submit --tx-file ($tx_file) ($net_args | str join ' ')"
     return
   }
-  print "\n  Transaction view:"
-  print (^cardano-cli debug transaction view --tx-file $tx_file --output-json)
+  print --stderr "\n  Transaction view:"
+  print --stderr (^cardano-cli debug transaction view --tx-file $tx_file --output-json)
   let response = (input "\n  Submit this transaction? [y/N] ")
   if ($response | str downcase | str trim) != "y" {
     print $"(ansi yellow)Transaction cancelled.(ansi reset)"
