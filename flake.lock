@@ -5300,16 +5300,16 @@
         "treefmt-nix": "treefmt-nix_14"
       },
       "locked": {
-        "lastModified": 1797871403,
-        "narHash": "sha256-rwg+zj8vDGBEa/B70b8cdxAOr5wCKmn+FvfTbc+JIiI=",
+        "lastModified": 1797902028,
+        "narHash": "sha256-Hak2UJuk3hgc78fszGeryv2I0eBtSWRMmcwVSItIKdA=",
         "owner": "input-output-hk",
         "repo": "cardano-parts",
-        "rev": "061123f3327a7422425ec750cdedd7c3ce801756",
+        "rev": "fe91c034b562d56817342503f29b40ffe5dc9699",
         "type": "github"
       },
       "original": {
         "owner": "input-output-hk",
-        "ref": "next-2026-10-12",
+        "ref": "refs/tags/v2026-12-21",
         "repo": "cardano-parts",
         "type": "github"
       }
