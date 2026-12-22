@@ -1,0 +1,23 @@
+# Files and directories which are never ported to the template by project-to-template.
+# One git pathspec per line; '*' wildcards match across '/'; a bare directory
+# path excludes everything beneath it. '#' comment lines are ignored.
+.ai/skills/leios-repair
+docs
+flake.lock
+flake/nixosModules/*leios*
+flake/nixosModules/*metsuke*
+flake/nixosModules/*uketsuke*
+flake/nixosModules/cardano-ipfs.nix
+flake/nixosModules/ips-DONT-COMMIT.nix
+flake/nixosModules/tx-centrifuge.nix
+flake/nixosModules/tx-firehose.nix
+flake/opentofu/grafana/*leios*
+flake/opentofu/grafana/*metsuke*
+flake/opentofu/grafana/*uketsuke*
+mdbook
+scripts/playground
+scripts/recipes/custom.just
+secrets/envs
+secrets/groups
+secrets/nix-access-tokens.conf
+static

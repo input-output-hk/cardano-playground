@@ -6,6 +6,36 @@
 # NOTE that {owner,reward}-payment-stake.addr files may
 # change if RICH_KEY has changed on respin
 
+usage() {
+  echo "Usage: $0 [--no-pause]"
+  echo "  --no-pause  Submit transactions, rotate KES/opcert and deploy all 10 pools without keypresses."
+}
+
+pause_for_review=true
+if (( $# )); then
+  case "$1" in
+    --no-pause)
+      pause_for_review=false
+      # Never submit a stale signed file after an unattended job fails.
+      set -e
+      ;;
+    -h|--help) usage; exit 0 ;;
+    *) usage >&2; exit 2 ;;
+  esac
+  shift
+  if (( $# )); then
+    usage >&2
+    exit 2
+  fi
+fi
+
+pause_for_key() {
+  if [[ $pause_for_review == true ]]; then
+    read -n 1 -srp "Press a char to ${1:-continue}, or hit CTRL-C" || exit 1
+    echo
+  fi
+}
+
 . scripts/bash-fns.sh
 . scripts/playground/leios-pin.sh
 
@@ -40,12 +70,10 @@ for i in "leiosred1 a" "leiosred2 b" "leiosred3 c" "leiosred4 d" "leiosred5 e" "
 
   echo
   echo "Review the registration transaction:"
-  read -n 1 -srp "Press a char to continue, or hit CTRL-C"
-  echo
+  pause_for_key
   cardano-cli debug transaction view --tx-file "$machine-tx-pool-reg.txsigned"
   echo
-  read -n 1 -srp "Press a char to submit the transaction, or hit CTRL-C"
-  echo
+  pause_for_key "submit the transaction"
   cardano-cli dijkstra transaction submit --tx-file "$machine-tx-pool-reg.txsigned"
   wait-for-mempool
 
@@ -53,27 +81,22 @@ for i in "leiosred1 a" "leiosred2 b" "leiosred3 c" "leiosred4 d" "leiosred5 e" "
 
   echo
   echo "Review the delegation transaction:"
-  read -n 1 -srp "Press a char to continue, or hit CTRL-C"
-  echo
+  pause_for_key
   cardano-cli debug transaction view --tx-file "$machine-tx-pool-deleg.txsigned"
   echo
-  read -n 1 -srp "Press a char to submit the transaction, or hit CTRL-C"
-  echo
+  pause_for_key "submit the transaction"
   cardano-cli dijkstra transaction submit --tx-file "$machine-tx-pool-deleg.txsigned"
   wait-for-mempool
 
   echo
   echo "Rotating KES/opcert"
-  read -n 1 -srp "Press a char to continue, or hit CTRL-C"
-  echo
+  pause_for_key
   nix run .#job-rotate-kes-pools
-  read -n 1 -srp "Press a char to continue, or hit CTRL-C"
-  echo
+  pause_for_key
 
   echo
   echo "Deploying $machine "
-  read -n 1 -srp "Press a char to deploy, or hit CTRL-C"
-  echo
+  pause_for_key deploy
   just apply "$machine"
   echo
 done
