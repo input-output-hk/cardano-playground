@@ -48,6 +48,18 @@
 
 ## Version Reference:
 
+* Node `11.3.0`
+  * Environment configs can be found in `result/environments-pre/config/` after running:
+    ```bash
+    nix run github:input-output-hk/cardano-playground/node-11.3.0-pre-config#job-gen-env-config
+    ```
+
+* Node `11.2.4`
+  * Environment configs can be found in `result/environments/config/` after running:
+    ```bash
+    nix run github:input-output-hk/cardano-playground/node-11.2.4-config#job-gen-env-config
+    ```
+
 * Node `11.1.3`
   * Environment configs can be found in `result/environments/config/` after running:
     ```bash
