@@ -4,7 +4,7 @@
   inputs = {
     nixpkgs.follows = "cardano-parts/nixpkgs";
     flake-parts.follows = "cardano-parts/flake-parts";
-    cardano-parts.url = "github:input-output-hk/cardano-parts?ref=refs/tags/v2026-12-21";
+    cardano-parts.url = "github:input-output-hk/cardano-parts/ephemeral-zfs";
 
     # PParams api testing
     cardano-node-pparams-api.url = "github:johnalotoski/cardano-node-pparams-api";

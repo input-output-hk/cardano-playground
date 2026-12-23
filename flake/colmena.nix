@@ -774,6 +774,27 @@ in
 
       nodeRamPct = ramPercent: nixos: {services.cardano-node.totalMaxHeapSizeMiB = nixos.nodeResources.memMiB * ramPercent / 100;};
 
+      # Add inhibitNode to a host's imports before restoring state. The marker
+      # must be absent until the restore is complete. Then create it and start
+      # the units manually, or remove inhibitNode and redeploy.
+      inhibitNode = {config, ...}: let
+        guard.unitConfig.ConditionPathExists = "/state/ephemeral-restore-complete";
+        instances = config.services.cardano-node.instances;
+        nodeUnits =
+          ["cardano-node"]
+          ++ optionals (instances > 1) (genList (i: "cardano-node-${toString i}") instances);
+        ephemeral = config.services.aws.ec2.ephemeral;
+        snapshots = ephemeral.zfs.snapshots;
+      in {
+        systemd = mkMerge [
+          {services = genAttrs nodeUnits (_: guard);}
+          (mkIf (ephemeral.fsType == "zfs" && snapshots.enable) {
+            services.${snapshots.serviceName} = guard;
+            timers.${snapshots.serviceName} = guard;
+          })
+        ];
+      };
+
       # Historically, this parameter could result in up to 4 times the specified amount of ram being consumed.
       # However, this doesn't seem to be the case anymore.
       varnishRamPct = ramPercent: nixos: {services.cardano-webserver.varnishRamAvailableMiB = nixos.nodeResources.memMiB * ramPercent / 100;};
@@ -1611,7 +1632,10 @@ in
       # Lsm and in-mem pre-release backend testing
       preview1-test-a-1 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node-pre ccfg lsm noBPerf dmqPreviewRelay];};
       preview1-test-a-2 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg noBPerf amiZfs logGc submit-api dmqPreviewRelay];};
-      preview1-test-a-3 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg submit-api lsm noBPerf amiZfs];};
+      preview1-test-a-3 = {
+        imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg submit-api lsm noBPerf amiZfs inhibitNode];
+        services.aws.ec2.ephemeral.fsType = "zfs";
+      };
 
       preview2-bp-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
       preview2-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg rel];};
