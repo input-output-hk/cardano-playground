@@ -280,3 +280,11 @@ kes-rotate ENV CURRENT_KES_PERIOD:
     # Run the nix KES rotation job
     nix run .#job-rotate-kes-pools
   done
+
+# Seed the ephemeral zfs backup dataset on a host before its first stop/start
+seed-ephemeral-zfs HOSTNAME *ARGS:
+  #!/usr/bin/env nu
+  {{checkSshConfig}}
+  # The ephemeralZfs binding puts ephemeral-zfs-seed on PATH, options baked in.
+  # Pass --dry-run first: the copy stops cardano-node.
+  just ssh {{HOSTNAME}} -t $"ephemeral-zfs-seed {{ARGS}}"

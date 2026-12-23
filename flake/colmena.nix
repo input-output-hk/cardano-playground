@@ -90,7 +90,7 @@ in
         # Apply group wide common imports
         imports =
           optionals (hasPrefix "dijkstra" name) [node-dijkstra amiZfs]
-          ++ optionals (hasPrefix "leios" name) [amiZfs leiosLogging inputs.cardano-parts.nixosModules.profile-zfs-snapshots leiosSnapRetention]
+          ++ optionals (hasPrefix "leios" name) [amiZfs leiosLogging inputs.cardano-parts.nixosModules.profile-zfs-snapshots leiosSnapRetention zfsSnapNoDelay]
           ++ optionals (hasPrefix "preview" name) [hiConn]
           ++ optionals (hasPrefix "preprod" name) [hiConn]
           ++ optionals (hasPrefix "sanchonet" name) [node-sanchonet noBPerf]
@@ -670,10 +670,49 @@ in
         }
       ];
 
+      # Resolve the zfs dataset backing `path`, or null when the longest mount
+      # covering it is not zfs. Two sources have to be merged: `fileSystems`
+      # carries the image's own datasets and the upstream ext2 instance store,
+      # while the ephemeral zfs module declares its mount as a systemd unit
+      # rather than a `fileSystems` entry, so a lookup over either one alone
+      # would miss half the picture.
+      zfsDatasetFor = nixos: path: let
+        mounts =
+          mapAttrsToList (_: fs: {
+            inherit (fs) fsType;
+            where = fs.mountPoint;
+            what = fs.device;
+          })
+          nixos.fileSystems
+          ++ map (m: {
+            inherit (m) what where;
+            fsType = m.type;
+          })
+          nixos.systemd.mounts;
+
+        covers = m: m.where == "/" || m.where == path || hasPrefix "${m.where}/" path;
+
+        best =
+          foldl' (
+            acc: m:
+              if builtins.stringLength m.where > builtins.stringLength acc.where
+              then m
+              else acc
+          ) {
+            where = "";
+            what = "";
+            fsType = "";
+          } (filter covers mounts);
+      in
+        if best.fsType == "zfs"
+        then best.what
+        else null;
+
       leiosFilesNginx.imports = [
         nixosModules.leios-files-nginx
         ({config, ...}: let
           immPath = config.services.cardano-node.immutableDatabasePath 0;
+          immDataset = zfsDatasetFor config immPath;
         in {
           services.leios-files-nginx = {
             acmeEmail = "devops@iohk.io";
@@ -684,13 +723,46 @@ in
             # artifact job looking for a snapshot of a path that no longer sits
             # on the dataset, which it reports and then exits 0 on, so the host
             # would quietly stop publishing.
-            chainSnapshot = {
-              sourcePath = immPath;
-              sourceOnZfs = !hasPrefix "/ephemeral/" immPath;
-            };
+            #
+            # Which pool, and whether there is one at all, comes from the mount
+            # table rather than the path: /ephemeral is ext2 by default but a
+            # zfs dataset wherever the ephemeral zfs module is deployed, so a
+            # rule keyed on "/ephemeral" would give up a usable snapshot source
+            # there and leave the weaker live read in its place.
+            chainSnapshot =
+              {
+                sourcePath = immPath;
+                sourceOnZfs = immDataset != null;
+              }
+              // optionalAttrs (immDataset != null) {dataset = immDataset;};
           };
         })
       ];
+
+      # The published artifact belongs on persistent storage rather than the
+      # instance store. It is rewritten whole every hour, so in the replicated
+      # dataset it would cost its full size in new blocks per cycle; and on the
+      # instance store at all it dies with every stop/start, leaving the host
+      # serving nothing until the next publish rebuilds it. tank/artifacts is on
+      # the ebs root so it survives, and is a sibling of tank/root rather than a
+      # child, so the rolling snapshotter -- which names one dataset and does not
+      # recurse -- never captures it either.
+      # Unused at present; no host has been converted to ephemeral zfs yet.
+      # artifactsOnTank = let
+      #   dir = "/srv/leios-artifacts";
+      # in {
+      #   imports = [nixosModules.zfs-extra-datasets];
+      #
+      #   services = {
+      #     # Written once an hour and read whole, so a large record.
+      #     zfs-extra-datasets.datasets.artifacts = {
+      #       mountPoint = dir;
+      #       recordSize = "1M";
+      #     };
+      #
+      #     leios-files-nginx.servedDir = dir;
+      #   };
+      # };
 
       # For a host resyncing from genesis: keep serving nothing rather than
       # publishing a truncated chain. Drop once it has a complete artifact set.
@@ -822,6 +894,48 @@ in
       # };
 
       lsm = lsmPath "/ephemeral/cardano-node/";
+
+      # Instance store as a zfs pool instead of ext2, so that /ephemeral state
+      # can be snapshotted.  Converts on the host's next stop/start; until then
+      # the existing ext2 volume keeps being mounted.
+      #
+      # The storage is upstream in profile-aws-ec2-ephemeral, which
+      # defaults.imports already pulls in for every host, so this only selects
+      # it. The seed is not upstream: it has to run while the pre-zfs volume is
+      # still mounted, which is neither at boot nor during a switch, so it stays
+      # here -- with its arguments read from the module's own options rather
+      # than from constants that can drift out of step with them.
+      #
+      # No host imports this yet. A converted lsm host whose `ledger/` is not on
+      # the instance store also wants profile-cardano-node-lsm-reconcile, which
+      # the pinned cardano-parts does not carry: a restore hands the node a
+      # session older than its chain db, and the ledger db open throws instead
+      # of falling back to an older snapshot. Apply it to a host once that
+      # module lands.
+      # deadnix: skip
+      ephemeralZfs = {
+        config,
+        pkgs,
+        ...
+      }: let
+        cfg = config.services.aws.ec2.ephemeral;
+      in {
+        services.aws.ec2.ephemeral.fsType = "zfs";
+
+        environment.systemPackages = [
+          (pkgs.writeShellApplication {
+            name = "ephemeral-zfs-seed";
+            runtimeInputs = with pkgs; [config.boot.zfs.package coreutils rsync systemd util-linux];
+            text = ''
+              exec ${pkgs.bash}/bin/bash ${../scripts/playground/ephemeral-zfs-seed.sh} \
+                --backup ${escapeShellArg cfg.zfs.backup.dataset} \
+                --recordsize ${escapeShellArg cfg.zfs.recordSize} \
+                --prefix ${escapeShellArg cfg.zfs.snapshots.prefix} \
+                "$@"
+            '';
+          })
+        ];
+      };
 
       smash = {
         imports = [
@@ -1347,6 +1461,12 @@ in
 
       amiZfs = {imports = [nixosModules.ami];};
       # legacyT = {services.cardano-node.useLegacyTracing = true;};
+
+      # Upstream's rolling snapshot timer randomizes by 30s. Take them on the
+      # schedule instead, so snapshot times stay predictable and line up with
+      # whatever is keyed to the cadence.
+      zfsSnapNoDelay.systemd.timers.zfs-snapshots.timerConfig.RandomizedDelaySec = mkForce "0";
+
       noBPerf = {services.blockperf.enable = false;};
 
       # deployIpv4 = {name, ...}: {deployment.targetHost = "${name}.ipv4";};
