@@ -52,6 +52,7 @@ in
       m5ad-xlarge.aws.instance.instance_type = "m5ad.xlarge";
       # m6id-xlarge.aws.instance.instance_type = "m6id.xlarge";
       m8id-xlarge.aws.instance.instance_type = "m8id.xlarge";
+      # m8id-2xlarge.aws.instance.instance_type = "m8id.2xlarge";
       # m5a-2xlarge.aws.instance.instance_type = "m5a.2xlarge";
       r5-xlarge.aws.instance.instance_type = "r5.xlarge";
       r5-2xlarge.aws.instance.instance_type = "r5.2xlarge";
@@ -68,20 +69,22 @@ in
 
       # Helper fns:
       # # Preview rebuild helpers. Enable these before the first replacement.
-      # m8id-2xlarge.aws.instance.instance_type = "m8id.2xlarge";
-      # az = suffix: {config, ...}: {
-      #   aws.instance.availability_zone = "${config.aws.region}${suffix}";
-      # };
-      # previewZfs = {config, ...}: {
-      #   imports = [amiZfs eZfs];
-      #   services.cardano-node = {
-      #     immutableDatabasePath = config.services.cardano-node.databasePath 0;
-      #     volatileDatabasePath = "/ephemeral/cardano-node/${config.services.cardano-node.dbPrefix 0}";
-      #   };
-      # };
-      # previewLsm = lsmPath "/ephemeral/cardano-node/lsm/";
-      # # Add each cross-region peer as it enters the inventory.
-      # previewMesh = peers: eRel (filter (peer: hasAttr peer nixosConfigurations) peers);
+      az = suffix: {config, ...}: {
+        aws.instance.availability_zone = "${config.aws.region}${suffix}";
+      };
+
+      previewZfs = {config, ...}: {
+        imports = [amiZfs eZfs];
+        services.cardano-node = {
+          immutableDatabasePath = config.services.cardano-node.databasePath 0;
+          volatileDatabasePath = "/ephemeral/cardano-node/${config.services.cardano-node.dbPrefix 0}";
+        };
+      };
+
+      previewLsm = lsmPath "/ephemeral/cardano-node/lsm/";
+
+      # Add each cross-region peer as it enters the inventory.
+      previewMesh = peers: eRel (filter (peer: hasAttr peer nixosConfigurations) peers);
 
       ebs = size: {aws.instance.root_block_device.volume_size = mkDefault size;};
       # ebsIops = iops: {aws.instance.root_block_device.iops = mkDefault iops;};
@@ -107,7 +110,7 @@ in
         imports =
           optionals (hasPrefix "dijkstra" name) [node-dijkstra amiZfs]
           ++ optionals (hasPrefix "leios" name) [amiZfs leiosLogging inputs.cardano-parts.nixosModules.profile-zfs-snapshots leiosSnapRetention]
-          ++ optionals (hasPrefix "preview" name) [hiConn]
+          ++ optionals (hasPrefix "preview" name) [hiConn leiosTcp]
           ++ optionals (hasPrefix "preprod" name) [hiConn]
           ++ optionals (hasPrefix "sanchonet" name) [node-sanchonet noBPerf]
           ++ optionals (hasPrefix "mainnet" name) [];
@@ -454,19 +457,21 @@ in
         };
       };
 
-      leiosRel = nixos: {
-        imports = [rel];
+      leiosRel = {
+        imports = [rel cardanoNodeFail2ban];
 
+        # Tmp access during fire load test
+        aws.instance.sshIngress = true;
+        programs.auth-keys-hub.github.users = ["ch1bo"];
+      };
+
+      cardanoNodeFail2ban = nixos: {
         # NixOS tracks jail settings but not custom filters for activation.
         # Reload on filter changes so the running jails use the deployed regex.
         systemd.services.fail2ban.reloadTriggers =
           map
           (jail: nixos.config.environment.etc."fail2ban/filter.d/${jail}.conf".source)
           ["cnode-burst" "cnode-flood"];
-
-        # Tmp access during fire load test
-        aws.instance.sshIngress = true;
-        programs.auth-keys-hub.github.users = ["ch1bo"];
 
         # IncludeConnection carries explicit Inbound/Outbound provenance;
         # HandshakeSuccess and the local port do not distinguish direction.
@@ -476,8 +481,13 @@ in
         services.fail2ban.jails = let
           inboundFilter = {
             Init.journalmatch = "_SYSTEMD_UNIT=cardano-node.service";
-            # Node versions use either addr or address for this event's IP field.
-            Definition.failregex = ''"ns"\s*:\s*"Net\.ConnectionManager\.Remote\.IncludeConnection"(?=.*"provenance"\s*:\s*"Inbound").*"remoteAddress"\s*:\s*\{\s*"addr(?:ess)?"\s*:\s*"<HOST>"'';
+            # Leios logs JSON (addr or address). Preview also uses human-readable
+            # journal lines. Fail2ban prefixes the message with host and process.
+            # Indent the second regex as an INI continuation.
+            Definition.failregex = concatStringsSep "\n            " [
+              ''"ns"\s*:\s*"Net\.ConnectionManager\.Remote\.IncludeConnection"(?=.*"provenance"\s*:\s*"Inbound").*"remoteAddress"\s*:\s*\{\s*"addr(?:ess)?"\s*:\s*"<HOST>"''
+              ''^\s*(?:(?:[\w.-]+ )?cardano-node(?:-start)?(?:\[\d+\])?: )?(?:\[[^]\r\n]*\])?\[[\w.-]+:Net\.ConnectionManager\.Remote\.IncludeConnection\]\(Debug,\d+\)\s+TrIncludeConnection Inbound <HOST>:\d+\s*$''
+            ];
           };
           inboundSettings = {
             # The node's UID logs land in user-*.journal, excluded by
@@ -804,6 +814,8 @@ in
       in {
         systemd = mkMerge [
           {services = genAttrs nodeUnits (_: guard);}
+          # blockPerf exhausts its retries waiting for node.json during a restore.
+          (mkIf (config.services.blockperf.enable or false) {services.blockPerf = guard;})
           (mkIf (ephemeral.fsType == "zfs" && snapshots.enable) {
             services.${snapshots.serviceName} = guard;
             timers.${snapshots.serviceName} = guard;
@@ -920,7 +932,11 @@ in
         ];
       };
 
-      rel = {imports = [inputs.cardano-parts.nixosModules.role-relay topoRel];};
+      rel = {name, ...}: {
+        imports =
+          [inputs.cardano-parts.nixosModules.role-relay topoRel]
+          ++ optional (hasPrefix "preview" name) cardanoNodeFail2ban;
+      };
 
       # deadnix: skip
       dbsync = {
@@ -1241,11 +1257,24 @@ in
       # have not have port 30000 for a long time.  Consumers should use port 3001.
       preprodRelMig = mkWorldRelayMig 30000;
 
-      # Optimize tcp sysctl and route params for long distance transmission.
-      # Apply to one relay per pool group.
+      # Keep the congestion window across idle periods between EB bursts.
+      tcpKeepWindow = {
+        # Relays using both profiles must set this sysctl only once.
+        key = "playground-tcp-keep-window";
+        boot.kernel.sysctl."net.ipv4.tcp_slow_start_after_idle" = 0;
+      };
+
+      # Use BBR on new TCP connections, including IPv6, without changing the qdisc.
+      leiosTcp = {
+        imports = [tcpKeepWindow];
+        boot.kernelModules = ["tcp_bbr"];
+        boot.kernel.sysctl."net.ipv4.tcp_congestion_control" = "bbr";
+      };
+
+      # Test larger initial route windows on one relay per pool group.
       # Ref: https://forum.cardano.org/t/problem-with-increasing-blocksize-or-processing-requirements/140044
       tcpTxOpt = {pkgs, ...}: {
-        boot.kernel.sysctl."net.ipv4.tcp_slow_start_after_idle" = 0;
+        imports = [tcpKeepWindow];
 
         systemd.services.tcp-tx-opt = {
           after = ["network-online.target"];
@@ -1624,7 +1653,6 @@ in
 
       # preview1-bp-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode bp mithrilRelease (declMRel "preview1-rel-a-1") ccMon dmqPreviewBp];};
       # preview1-rel-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode rel mithrilRelay (declMSigner "preview1-bp-a-1") (previewMesh ["preview2-rel-b-1" "preview3-rel-c-1"])];};
-      # preview1-rel-a-2 = {imports = [eu-central-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs inhibitNode rel (previewMesh ["preview2-rel-b-2" "preview3-rel-c-2"])];};
       # preview1-rel-a-3 = {imports = [eu-central-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview2-rel-b-3" "preview3-rel-c-3"])];};
       # preview1-dbsync-a-1 = {imports = [eu-central-1 m8id-2xlarge (ebs 250) (group "preview1") dbsync smash previewSmash submit-api census ccfg previewZfs previewLsm inhibitNode];};
       # preview1-faucet-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode faucet faucetReleasePin previewFaucet];};
@@ -1636,16 +1664,13 @@ in
       # preview2-bp-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
       # preview2-rel-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel mithrilRelay (declMSigner "preview2-bp-b-1") (previewMesh ["preview1-rel-a-1" "preview3-rel-c-1"])];};
       # preview2-rel-b-2 = {imports = [eu-west-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview1-rel-a-2" "preview3-rel-c-2"])];};
-      # preview2-rel-b-3 = {imports = [eu-west-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview3-rel-c-3"])];};
 
       # preview3-bp-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode bp traceMp mithrilRelease (declMRel "preview3-rel-c-1")];};
       # preview3-rel-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode rel traceMp mithrilRelay (declMSigner "preview3-bp-c-1") (previewMesh ["preview1-rel-a-1" "preview2-rel-b-1"])];};
-      # preview3-rel-c-2 = {imports = [us-east-2 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs inhibitNode rel traceMp (previewMesh ["preview1-rel-a-2" "preview2-rel-b-2"])];};
-      # preview3-rel-c-3 = {imports = [us-east-2 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode rel traceMp tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview2-rel-b-3"])];};
 
       preview1-bp-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg bp mithrilRelease (declMRel "preview1-rel-a-1") ccMon dmqPreviewBp];};
       preview1-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg rel mithrilRelay (declMSigner "preview1-bp-a-1")];};
-      preview1-rel-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg rel];};
+      preview1-rel-a-2 = {imports = [eu-central-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs inhibitNode rel (previewMesh ["preview2-rel-b-2" "preview3-rel-c-2"])];};
       preview1-rel-c-1 = {imports = [us-east-2 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg rel tcpTxOpt];};
       preview1-dbsync-a-1 = {imports = [eu-central-1 r6a-large (ebs 250) (group "preview1") dbsync smash previewSmash submit-api census ccfg];};
       preview1-faucet-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg faucet faucetReleasePin previewFaucet];};
@@ -1658,12 +1683,13 @@ in
       preview2-bp-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
       preview2-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg rel];};
       preview2-rel-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg rel mithrilRelay (declMSigner "preview2-bp-b-1")];};
-      preview2-rel-c-1 = {imports = [us-east-2 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg rel tcpTxOpt];};
+      preview2-rel-b-3 = {imports = [eu-west-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview3-rel-c-3"])];};
 
       preview3-bp-c-1 = {imports = [us-east-2 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview3") node-pre ccfg bp lsm traceMp mithrilRelease (declMRel "preview3-rel-c-1")];};
-      preview3-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview3") node-pre ccfg rel traceMp];};
-      preview3-rel-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview3") node-pre ccfg rel traceMp];};
+      # preview3-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview3") node-pre ccfg rel traceMp];};
+      preview3-rel-c-2 = {imports = [us-east-2 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs inhibitNode rel traceMp (previewMesh ["preview1-rel-a-2" "preview2-rel-b-2"])];};
       preview3-rel-c-1 = {imports = [us-east-2 r6a-large (ebs 80) (nodeRamPct 70) (group "preview3") node-pre ccfg rel traceMp mithrilRelay (declMSigner "preview3-bp-c-1") tcpTxOpt];};
+      preview3-rel-c-3 = {imports = [us-east-2 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode rel traceMp tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview2-rel-b-3"])];};
       # ---------------------------------------------------------------------------------------------------------
 
       # ---------------------------------------------------------------------------------------------------------
