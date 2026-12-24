@@ -5,13 +5,13 @@ the Ouroboros Leios protocol extension.  It is an advanced environment intended
 for testing and not for production use.
 
 The latest version available is the `ouroboros-leios` release candidate build
-[`rc-2026w51`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51).
+[`rc-2026w51a`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51a).
 
 Network magic: `164`
 
 #### Configuration files
 
-Compatible with the `ouroboros-leios` release candidate build [`rc-2026w51`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51)
+Compatible with the `ouroboros-leios` release candidate build [`rc-2026w51a`](https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51a)
 
 MusashiNet started a new chain on 18 December 2026.  If you ran a node on
 the previous chain, use the files below and start with a fresh database.

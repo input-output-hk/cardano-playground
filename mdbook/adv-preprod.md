@@ -1,15 +1,19 @@
 ## Advanced Configuration: Pre-Production Testnet
 
-There is currently no pre-release version available for the pre-production environment.
+Users wanting to test a cardano-node pre-release version on the pre-production
+environment may obtain compatible configuration files below.
 
-The latest version available is cardano-node release `11.2.4`.
+The latest version available is cardano-node pre-release `12.0.0`.
 
 #### Configuration files
 
-Compatible with cardano-node release [11.2.4](https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4)
+Compatible with cardano-node pre-release [12.0.0](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0)
 
 ```
 NOTE:
+* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+  enveloped configurations.
+
 * Node config now ships in the enveloped cardano-config format by default.
   Legacy flat configurations remain supported and can be converted with
   `cardano-node config migrate`.  See the 11.2.4 release notes for more detail.
@@ -28,6 +32,7 @@ NOTE:
 - [Shelley Genesis](environments-pre/preprod/shelley-genesis.json)
 - [Alonzo Genesis](environments-pre/preprod/alonzo-genesis.json)
 - [Conway Genesis](environments-pre/preprod/conway-genesis.json)
+- [Dijkstra Genesis](environments-pre/preprod/dijkstra-genesis.json)
 - [Compiled guardrails script](environments-pre/preprod/guardrails-script.plutus)
 
 #### Ouroboros Genesis Mode
