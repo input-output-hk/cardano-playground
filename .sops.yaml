@@ -17,11 +17,11 @@ keys:
   - &preprod3-bp-c-1 age18c8cwh94uyvt0a65pashccsp7falmqhdhp4p9paug2v3af9etfwsq67ds6
 
   # Preview
-  - &preview1-bp-a-1 age10mgec0e4xp87x79fsd5r9pdggt8gr4mjpnj98zhlpvzx6almhd5sxrakyh
+  - &preview1-bp-a-1 age1n6gdvw55nngd4h8ey65f7fnepzh8gdlswz87zlhvetqvyc27wd8sh7ager
   - &preview1-faucet-a-1 age1mcyrt3d2d092gall6s8rm5drcffaawh29ssuqszzzeempsezxs3qh2n2uk
-  - &preview1-test-a-1 age1fsgltv09d4mdvzdkhsqufj8f4h7k8k7jfmps4n9stwalpdzf6fss6spdv0
-  - &preview2-bp-b-1 age1jcfeznfkxx2rmeej9f4frvnjqkxdpd9kg56l57nmtamq53802fjq7x2y69
-  - &preview3-bp-c-1 age13tc9mjgu7hwfxsa84hq0tcz7eeg9m6f0fmg8gzxwme30pfxf7g4sfk2y0k
+  - &preview1-test-a-1 age1zcvdf9jufyqtvwfekup9sqe6d7wht0rf33uczgthjtn72c2ny3yqeat93w
+  - &preview2-bp-b-1 age1s6lh89m9hp2zx7hjaj7kfwy06cwjrnujpt2wkutyyeqhc3vrzp4s92kvc7
+  - &preview3-bp-c-1 age1keuupapkmtlu4xanp0x4ju6l8yu60vmqkqwxkjlcfntxhf7k3vlqaqdaam
 
   # Dijkstra
   - &dijkstra1-bp-a-1 age18jtrsvmgdsz7007yttj0elmwaq890dz228jhl3a5hpg5fenzxf2sap2wcz
