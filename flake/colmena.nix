@@ -1660,10 +1660,6 @@ in
       # preview1-dbsync-a-1 = {imports = [eu-central-1 m8id-2xlarge (ebs 250) (group "preview1") dbsync smash previewSmash submit-api census ccfg previewZfs previewLsm inhibitNode];};
       # preview1-faucet-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode faucet faucetReleasePin previewFaucet];};
 
-      # preview1-test-a-1 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode noBPerf dmqPreviewRelay];};
-      # preview1-test-a-2 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs inhibitNode noBPerf logGc submit-api dmqPreviewRelay];};
-      # preview1-test-a-3 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode submit-api noBPerf];};
-
       # preview2-bp-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
 
       # preview3-bp-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode bp traceMp mithrilRelease (declMRel "preview3-rel-c-1")];};
@@ -1676,9 +1672,9 @@ in
       preview1-faucet-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg faucet faucetReleasePin previewFaucet];};
 
       # Lsm and in-mem pre-release backend testing
-      preview1-test-a-1 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node-pre ccfg lsm noBPerf dmqPreviewRelay];};
-      preview1-test-a-2 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg noBPerf amiZfs logGc submit-api dmqPreviewRelay];};
-      preview1-test-a-3 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg submit-api lsm noBPerf amiZfs eZfs inhibitNode];};
+      preview1-test-a-1 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode noBPerf dmqPreviewRelay];};
+      preview1-test-a-2 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs inhibitNode noBPerf logGc submit-api dmqPreviewRelay];};
+      preview1-test-a-3 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode submit-api noBPerf];};
 
       preview2-bp-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
       preview2-rel-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel c8idMithrilRelay (declMSigner "preview2-bp-b-1") (previewMesh ["preview1-rel-a-1" "preview3-rel-c-1"])];};
