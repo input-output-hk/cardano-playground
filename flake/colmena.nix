@@ -1661,7 +1661,6 @@ in
       # preview1-test-a-3 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode submit-api noBPerf];};
 
       # preview2-bp-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
-      # preview2-rel-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel mithrilRelay (declMSigner "preview2-bp-b-1") (previewMesh ["preview1-rel-a-1" "preview3-rel-c-1"])];};
 
       # preview3-bp-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode bp traceMp mithrilRelease (declMRel "preview3-rel-c-1")];};
 
@@ -1678,7 +1677,7 @@ in
       preview1-test-a-3 = {imports = [eu-central-1 m5ad-xlarge (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg submit-api lsm noBPerf amiZfs eZfs inhibitNode];};
 
       preview2-bp-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
-      preview2-rel-b-1 = {imports = [eu-west-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview2") node-pre ccfg rel mithrilRelay (declMSigner "preview2-bp-b-1")];};
+      preview2-rel-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel mithrilRelay (declMSigner "preview2-bp-b-1") (previewMesh ["preview1-rel-a-1" "preview3-rel-c-1"])];};
       preview2-rel-b-2 = {imports = [eu-west-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview1-rel-a-2" "preview3-rel-c-2"])];};
       preview2-rel-b-3 = {imports = [eu-west-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview3-rel-c-3"])];};
 
