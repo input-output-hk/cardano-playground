@@ -18,7 +18,7 @@ keys:
 
   # Preview
   - &preview1-bp-a-1 age1n6gdvw55nngd4h8ey65f7fnepzh8gdlswz87zlhvetqvyc27wd8sh7ager
-  - &preview1-faucet-a-1 age1mcyrt3d2d092gall6s8rm5drcffaawh29ssuqszzzeempsezxs3qh2n2uk
+  - &preview1-faucet-a-1 age1asuvj04jfltqyeusfkrxv0tdv6uug7j4nzyg5xvcq08tqe2nrfvq07np5k
   - &preview1-test-a-1 age1zcvdf9jufyqtvwfekup9sqe6d7wht0rf33uczgthjtn72c2ny3yqeat93w
   - &preview2-bp-b-1 age1s6lh89m9hp2zx7hjaj7kfwy06cwjrnujpt2wkutyyeqhc3vrzp4s92kvc7
   - &preview3-bp-c-1 age1keuupapkmtlu4xanp0x4ju6l8yu60vmqkqwxkjlcfntxhf7k3vlqaqdaam

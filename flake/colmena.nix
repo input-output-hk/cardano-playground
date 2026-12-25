@@ -52,7 +52,7 @@ in
       m5ad-xlarge.aws.instance.instance_type = "m5ad.xlarge";
       # m6id-xlarge.aws.instance.instance_type = "m6id.xlarge";
       m8id-xlarge.aws.instance.instance_type = "m8id.xlarge";
-      # m8id-2xlarge.aws.instance.instance_type = "m8id.2xlarge";
+      m8id-2xlarge.aws.instance.instance_type = "m8id.2xlarge";
       # m5a-2xlarge.aws.instance.instance_type = "m5a.2xlarge";
       r5-xlarge.aws.instance.instance_type = "r5.xlarge";
       r5-2xlarge.aws.instance.instance_type = "r5.2xlarge";
@@ -1043,6 +1043,25 @@ in
           pre
         ];
       };
+
+      # Pre-release node with db-sync from a custom input, e.g. preview on 12.0.0
+      # until a release db-sync parses its dijkstra genesis.
+      mkDbsyncPreCustom = dbsyncInput: {
+        imports = [
+          dbsync-pre
+          (nixos: {
+            cardano-parts.perNode.pkgs = {
+              cardano-db-sync = mkForce inputs.${dbsyncInput}.packages.x86_64-linux."cardano-db-sync:exe:cardano-db-sync";
+              cardano-db-tool = mkForce inputs.${dbsyncInput}.packages.x86_64-linux."cardano-db-tool:exe:cardano-db-tool";
+              cardano-db-sync-pkgs = mkForce {
+                inherit (nixos.config.cardano-parts.perNode.lib) cardanoLib;
+                cardanoDbSyncHaskellPackages.cardano-db-tool.components.exes.cardano-db-tool = nixos.config.cardano-parts.perNode.pkgs.cardano-db-tool;
+                schema = "${inputs.${dbsyncInput}}/schema";
+              };
+            };
+          })
+        ];
+      };
       # ogmios = {
       #   imports = [
       #     config.flake.cardano-parts.cluster.groups.default.meta.cardano-ogmios-service
@@ -1656,15 +1675,30 @@ in
       # # Remove inhibitNode per host after restoring and checking its state.
       # # Keep the BP and Mithril relay in AZ a, the in-memory relay in b and the TCP-tuned relay in c.
 
-      # preview1-dbsync-a-1 = {imports = [eu-central-1 m8id-2xlarge (ebs 250) (group "preview1") dbsync smash previewSmash submit-api census ccfg previewZfs previewLsm inhibitNode];};
-      # preview1-faucet-a-1 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node ccfg previewZfs previewLsm inhibitNode faucet faucetReleasePin previewFaucet];};
-
       preview1-bp-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode bp mithrilRelease (declMRel "preview1-rel-a-1") ccMon dmqPreviewBp];};
       preview1-rel-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel c8idMithrilRelay (declMSigner "preview1-bp-a-1") (previewMesh ["preview2-rel-b-1" "preview3-rel-c-1"])];};
       preview1-rel-a-2 = {imports = [eu-central-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview2-rel-b-2" "preview3-rel-c-2"])];};
       preview1-rel-a-3 = {imports = [eu-central-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview2-rel-b-3" "preview3-rel-c-3"])];};
-      preview1-dbsync-a-1 = {imports = [eu-central-1 r6a-large (ebs 250) (group "preview1") dbsync smash previewSmash submit-api census ccfg];};
-      preview1-faucet-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "preview1") node ccfg faucet faucetReleasePin previewFaucet];};
+      preview1-dbsync-a-1 = {
+        imports = [eu-central-1 (az "a") m8id-2xlarge (ebs 250) (group "preview1") (mkDbsyncPreCustom "cardano-db-sync-leios") smash previewSmash submit-api census ccfg previewZfs previewLsm inhibitNode];
+        # Temporary restore guards; release db-sync after the node reaches tip, then the clients.
+        systemd = let
+          appGuard.unitConfig.ConditionPathExists = "/state/preview-app-restore-complete";
+        in {
+          services = {
+            cardano-db-sync.unitConfig.ConditionPathExists = "/state/preview-dbsync-ready";
+            smash = appGuard;
+            cardano-submit-api = appGuard;
+            cardano-census = appGuard;
+          };
+          timers.cardano-census = appGuard;
+        };
+      };
+      preview1-faucet-a-1 = {
+        imports = [eu-central-1 (az "a") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode faucet faucetReleasePin previewFaucet];
+        # Temporary restore guard; remove after acceptance along with inhibitNode.
+        systemd.services.cardano-faucet.unitConfig.ConditionPathExists = "/state/preview-app-restore-complete";
+      };
 
       # Lsm and in-mem pre-release backend testing
       preview1-test-a-1 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode noBPerf dmqPreviewRelay];};
