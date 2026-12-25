@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2652de7f.js";
+            window.path_to_searchindex_js = "searchindex-ce1c7c08.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4ed4a72d.js"></script>
@@ -180,11 +180,15 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="advanced-configuration-pre-production-testnet"><a class="header" href="#advanced-configuration-pre-production-testnet">Advanced Configuration: Pre-Production Testnet</a></h2>
-<p>There is currently no pre-release version available for the pre-production environment.</p>
-<p>The latest version available is cardano-node release <code>11.2.4</code>.</p>
+<p>Users wanting to test a cardano-node pre-release version on the pre-production
+environment may obtain compatible configuration files below.</p>
+<p>The latest version available is cardano-node pre-release <code>12.0.0</code>.</p>
 <h4 id="configuration-files"><a class="header" href="#configuration-files">Configuration files</a></h4>
-<p>Compatible with cardano-node release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4">11.2.4</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
 <pre><code>NOTE:
+* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+  enveloped configurations.
+
 * Node config now ships in the enveloped cardano-config format by default.
   Legacy flat configurations remain supported and can be converted with
   `cardano-node config migrate`.  See the 11.2.4 release notes for more detail.
@@ -203,6 +207,7 @@
 <li><a href="environments-pre/preprod/shelley-genesis.json">Shelley Genesis</a></li>
 <li><a href="environments-pre/preprod/alonzo-genesis.json">Alonzo Genesis</a></li>
 <li><a href="environments-pre/preprod/conway-genesis.json">Conway Genesis</a></li>
+<li><a href="environments-pre/preprod/dijkstra-genesis.json">Dijkstra Genesis</a></li>
 <li><a href="environments-pre/preprod/guardrails-script.plutus">Compiled guardrails script</a></li>
 </ul>
 <h4 id="ouroboros-genesis-mode"><a class="header" href="#ouroboros-genesis-mode">Ouroboros Genesis Mode</a></h4>

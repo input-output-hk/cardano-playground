@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2652de7f.js";
+            window.path_to_searchindex_js = "searchindex-ce1c7c08.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4ed4a72d.js"></script>
@@ -194,7 +194,7 @@ It is the first blockchain platform to evolve out of a scientific philosophy and
 <p><em>Use the nagivation panel on the left to explore <a href="https://book.play.dev.cardano.org">The Cardano Book</a>.</em></p>
 <br />
 <hr><br />
-<center><sub><sup><span style="color:lightgray; font-style:italic">85df264709c8f3d983958115074b73e35a656a3c</span></sup></sub></center>
+<center><sub><sup><span style="color:lightgray; font-style:italic">f9050fb41876584231ed938690ee011739c66404</span></sup></sub></center>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="environments"><a class="header" href="#environments">Environments</a></h1>
 <p>The official Cardano Environment configuration files.</p>
@@ -207,6 +207,14 @@ It is the first blockchain platform to evolve out of a scientific philosophy and
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="preview"><a href="#preview" class="header">Preview</a></h1>
 <h2 id="environment-preview-testnet"><a class="header" href="#environment-preview-testnet">Environment: Preview Testnet</a></h2>
+<blockquote>
+<p><strong>Preview is expected to hard fork to Dijkstra on Monday, 28 December 2026
+at 00:00 UTC.</strong> Operators are encouraged to upgrade to the
+<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">cardano-node 12.0.0 pre-release</a>
+before then to maintain uninterrupted syncing. Nodes running older versions
+will stop syncing at the hard fork but can resume once upgraded with the
+corresponding configuration files.</p>
+</blockquote>
 <p>Usage: Testing release candidates and mainnet releases. Leads mainnet hard forks by at least 4 weeks.</p>
 <p>Ideally stays long running. Only if an issue is found after it forks that’s breaking should it be respun.</p>
 <p>Epoch length of 1 day. Development flags allowed in configuration files.</p>
@@ -224,8 +232,11 @@ It is the first blockchain platform to evolve out of a scientific philosophy and
 <p>Consulted: SPOs</p>
 <p>Informed: Cardano Core Tribe, COO, Director of Engineering</p>
 <h4 id="configuration-files"><a class="header" href="#configuration-files">Configuration files</a></h4>
-<p>Compatible with cardano-node release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4">11.2.4</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
 <pre><code>NOTE:
+* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+  enveloped configurations.
+
 * Node config now ships in the enveloped cardano-config format by default.
   Legacy flat configurations remain supported and can be converted with
   `cardano-node config migrate`.  See the 11.2.4 release notes for more detail.
@@ -245,6 +256,7 @@ It is the first blockchain platform to evolve out of a scientific philosophy and
 <li><a href="environments/preview/shelley-genesis.json">Shelley Genesis</a></li>
 <li><a href="environments/preview/alonzo-genesis.json">Alonzo Genesis</a></li>
 <li><a href="environments/preview/conway-genesis.json">Conway Genesis</a></li>
+<li><a href="environments/preview/dijkstra-genesis.json">Dijkstra Genesis</a></li>
 <li><a href="environments/preview/guardrails-script.plutus">Compiled guardrails script</a></li>
 </ul>
 <h4 id="ouroboros-genesis-mode"><a class="header" href="#ouroboros-genesis-mode">Ouroboros Genesis Mode</a></h4>
@@ -259,11 +271,11 @@ bootstrap peers found in the above topology file can be reverted to by setting:<
 Treasury Withdrawal and Protocol Parameter Change proposals.</p>
 <p>Guardrails script address:</p>
 <ul>
-<li><code>addr_test1wr5dsxsgrclqgfpuan9uuts9wgvzdfjq6mxusddca3gzs4c57v00t</code>
+<li><code>addr_test1wrnz82rfr4xml7ql43kpcgcaqjp0rus2ne40ungzrvgyjacg0klve</code>
 Guardrails script hash:</li>
-<li><code>e8d81a081e3e04243ceccbce2e05721826a640d6cdc835b8ec502857</code>
+<li><code>e623a8691d4dbff81fac6c1c231d0482f1f20a9e6afe4d021b104977</code>
 Guardrails script UTxO:</li>
-<li><code>7580ee04bc844273c885a8b328bf2b33877d4ad14f004890910b5eae53bcbe31#0</code></li>
+<li><code>92f097ee734c771bfd8b97a6b31f37330c02e05bb0a67692118b41ef0248c9d3#0</code></li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="pre-production"><a href="#pre-production" class="header">Pre-production</a></h1>
@@ -383,11 +395,20 @@ Guardrails script UTxO: <code>dc06746a898fd230f164f47a3d749348b65655b8fb388ff275
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="preview-pre-release"><a href="#preview-pre-release" class="header">Preview pre-release</a></h1>
 <h2 id="advanced-configuration-preview-testnet"><a class="header" href="#advanced-configuration-preview-testnet">Advanced Configuration: Preview Testnet</a></h2>
-<p>There is currently no pre-release version available for the preview environment.</p>
-<p>The latest version available is cardano-node release <code>11.2.4</code>.</p>
+<blockquote>
+<p><strong>Preview is expected to hard fork to Dijkstra on Monday, 28 December 2026
+at 00:00 UTC.</strong> Operators are encouraged to upgrade to the
+<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">cardano-node 12.0.0 pre-release</a>
+before then to maintain uninterrupted syncing. Nodes running older versions
+will stop syncing at the hard fork but can resume once upgraded with the
+corresponding configuration files.</p>
+</blockquote>
 <h4 id="configuration-files-3"><a class="header" href="#configuration-files-3">Configuration files</a></h4>
-<p>Compatible with cardano-node release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4">11.2.4</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
 <pre><code>NOTE:
+* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+  enveloped configurations.
+
 * Node config now ships in the enveloped cardano-config format by default.
   Legacy flat configurations remain supported and can be converted with
   `cardano-node config migrate`.  See the 11.2.4 release notes for more detail.
@@ -407,6 +428,7 @@ Guardrails script UTxO: <code>dc06746a898fd230f164f47a3d749348b65655b8fb388ff275
 <li><a href="environments-pre/preview/shelley-genesis.json">Shelley Genesis</a></li>
 <li><a href="environments-pre/preview/alonzo-genesis.json">Alonzo Genesis</a></li>
 <li><a href="environments-pre/preview/conway-genesis.json">Conway Genesis</a></li>
+<li><a href="environments-pre/preview/dijkstra-genesis.json">Dijkstra Genesis</a></li>
 <li><a href="environments-pre/preview/guardrails-script.plutus">Compiled guardrails script</a></li>
 </ul>
 <h4 id="ouroboros-genesis-mode-3"><a class="header" href="#ouroboros-genesis-mode-3">Ouroboros Genesis Mode</a></h4>
@@ -421,20 +443,24 @@ bootstrap peers found in the above topology file can be reverted to by setting:<
 Treasury Withdrawal and Protocol Parameter Change proposals.</p>
 <p>Guardrails script address:</p>
 <ul>
-<li><code>addr_test1wr5dsxsgrclqgfpuan9uuts9wgvzdfjq6mxusddca3gzs4c57v00t</code>
+<li><code>addr_test1wrnz82rfr4xml7ql43kpcgcaqjp0rus2ne40ungzrvgyjacg0klve</code>
 Guardrails script hash:</li>
-<li><code>e8d81a081e3e04243ceccbce2e05721826a640d6cdc835b8ec502857</code>
+<li><code>e623a8691d4dbff81fac6c1c231d0482f1f20a9e6afe4d021b104977</code>
 Guardrails script UTxO:</li>
-<li><code>7580ee04bc844273c885a8b328bf2b33877d4ad14f004890910b5eae53bcbe31#0</code></li>
+<li><code>92f097ee734c771bfd8b97a6b31f37330c02e05bb0a67692118b41ef0248c9d3#0</code></li>
 </ul>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="pre-production-pre-release"><a href="#pre-production-pre-release" class="header">Pre-production pre-release</a></h1>
 <h2 id="advanced-configuration-pre-production-testnet"><a class="header" href="#advanced-configuration-pre-production-testnet">Advanced Configuration: Pre-Production Testnet</a></h2>
-<p>There is currently no pre-release version available for the pre-production environment.</p>
-<p>The latest version available is cardano-node release <code>11.2.4</code>.</p>
+<p>Users wanting to test a cardano-node pre-release version on the pre-production
+environment may obtain compatible configuration files below.</p>
+<p>The latest version available is cardano-node pre-release <code>12.0.0</code>.</p>
 <h4 id="configuration-files-4"><a class="header" href="#configuration-files-4">Configuration files</a></h4>
-<p>Compatible with cardano-node release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4">11.2.4</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
 <pre><code>NOTE:
+* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+  enveloped configurations.
+
 * Node config now ships in the enveloped cardano-config format by default.
   Legacy flat configurations remain supported and can be converted with
   `cardano-node config migrate`.  See the 11.2.4 release notes for more detail.
@@ -453,6 +479,7 @@ Guardrails script UTxO:</li>
 <li><a href="environments-pre/preprod/shelley-genesis.json">Shelley Genesis</a></li>
 <li><a href="environments-pre/preprod/alonzo-genesis.json">Alonzo Genesis</a></li>
 <li><a href="environments-pre/preprod/conway-genesis.json">Conway Genesis</a></li>
+<li><a href="environments-pre/preprod/dijkstra-genesis.json">Dijkstra Genesis</a></li>
 <li><a href="environments-pre/preprod/guardrails-script.plutus">Compiled guardrails script</a></li>
 </ul>
 <h4 id="ouroboros-genesis-mode-4"><a class="header" href="#ouroboros-genesis-mode-4">Ouroboros Genesis Mode</a></h4>
@@ -528,10 +555,10 @@ Guardrails script UTxO:</li>
 the Ouroboros Leios protocol extension.  It is an advanced environment intended
 for testing and not for production use.</p>
 <p>The latest version available is the <code>ouroboros-leios</code> release candidate build
-<a href="https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51"><code>rc-2026w51</code></a>.</p>
+<a href="https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51a"><code>rc-2026w51a</code></a>.</p>
 <p>Network magic: <code>164</code></p>
 <h4 id="configuration-files-6"><a class="header" href="#configuration-files-6">Configuration files</a></h4>
-<p>Compatible with the <code>ouroboros-leios</code> release candidate build <a href="https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51"><code>rc-2026w51</code></a></p>
+<p>Compatible with the <code>ouroboros-leios</code> release candidate build <a href="https://github.com/input-output-hk/ouroboros-leios/releases/tag/rc-2026w51a"><code>rc-2026w51a</code></a></p>
 <p>MusashiNet started a new chain on 18 December 2026.  If you ran a node on
 the previous chain, use the files below and start with a fresh database.</p>
 <pre><code>NOTE:

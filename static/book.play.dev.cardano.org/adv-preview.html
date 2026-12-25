@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-2652de7f.js";
+            window.path_to_searchindex_js = "searchindex-ce1c7c08.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4ed4a72d.js"></script>
@@ -180,11 +180,20 @@
                 <div id="mdbook-content" class="content">
                     <main>
                         <h2 id="advanced-configuration-preview-testnet"><a class="header" href="#advanced-configuration-preview-testnet">Advanced Configuration: Preview Testnet</a></h2>
-<p>There is currently no pre-release version available for the preview environment.</p>
-<p>The latest version available is cardano-node release <code>11.2.4</code>.</p>
+<blockquote>
+<p><strong>Preview is expected to hard fork to Dijkstra on Monday, 28 December 2026
+at 00:00 UTC.</strong> Operators are encouraged to upgrade to the
+<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">cardano-node 12.0.0 pre-release</a>
+before then to maintain uninterrupted syncing. Nodes running older versions
+will stop syncing at the hard fork but can resume once upgraded with the
+corresponding configuration files.</p>
+</blockquote>
 <h4 id="configuration-files"><a class="header" href="#configuration-files">Configuration files</a></h4>
-<p>Compatible with cardano-node release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/11.2.4">11.2.4</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
 <pre><code>NOTE:
+* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+  enveloped configurations.
+
 * Node config now ships in the enveloped cardano-config format by default.
   Legacy flat configurations remain supported and can be converted with
   `cardano-node config migrate`.  See the 11.2.4 release notes for more detail.
@@ -204,6 +213,7 @@
 <li><a href="environments-pre/preview/shelley-genesis.json">Shelley Genesis</a></li>
 <li><a href="environments-pre/preview/alonzo-genesis.json">Alonzo Genesis</a></li>
 <li><a href="environments-pre/preview/conway-genesis.json">Conway Genesis</a></li>
+<li><a href="environments-pre/preview/dijkstra-genesis.json">Dijkstra Genesis</a></li>
 <li><a href="environments-pre/preview/guardrails-script.plutus">Compiled guardrails script</a></li>
 </ul>
 <h4 id="ouroboros-genesis-mode"><a class="header" href="#ouroboros-genesis-mode">Ouroboros Genesis Mode</a></h4>
@@ -218,11 +228,11 @@ bootstrap peers found in the above topology file can be reverted to by setting:<
 Treasury Withdrawal and Protocol Parameter Change proposals.</p>
 <p>Guardrails script address:</p>
 <ul>
-<li><code>addr_test1wr5dsxsgrclqgfpuan9uuts9wgvzdfjq6mxusddca3gzs4c57v00t</code>
+<li><code>addr_test1wrnz82rfr4xml7ql43kpcgcaqjp0rus2ne40ungzrvgyjacg0klve</code>
 Guardrails script hash:</li>
-<li><code>e8d81a081e3e04243ceccbce2e05721826a640d6cdc835b8ec502857</code>
+<li><code>e623a8691d4dbff81fac6c1c231d0482f1f20a9e6afe4d021b104977</code>
 Guardrails script UTxO:</li>
-<li><code>7580ee04bc844273c885a8b328bf2b33877d4ad14f004890910b5eae53bcbe31#0</code></li>
+<li><code>92f097ee734c771bfd8b97a6b31f37330c02e05bb0a67692118b41ef0248c9d3#0</code></li>
 </ul>
 
                     </main>
