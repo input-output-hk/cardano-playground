@@ -34,7 +34,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ce1c7c08.js";
+            window.path_to_searchindex_js = "searchindex-9c9428e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4ed4a72d.js"></script>
@@ -183,15 +183,17 @@
 <blockquote>
 <p><strong>Preview is expected to hard fork to Dijkstra on Monday, 28 December 2026
 at 00:00 UTC.</strong> Operators are encouraged to upgrade to the
-<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">cardano-node 12.0.0 pre-release</a>
-before then to maintain uninterrupted syncing. Nodes running older versions
+<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1">cardano-node 12.0.1 pre-release</a>
+before then to maintain uninterrupted syncing. Nodes without Dijkstra support
 will stop syncing at the hard fork but can resume once upgraded with the
 corresponding configuration files.</p>
+<p><strong>The hard fork requires the 12.0.1 configuration files, even for nodes
+already running 12.0.0.</strong></p>
 </blockquote>
 <h4 id="configuration-files"><a class="header" href="#configuration-files">Configuration files</a></h4>
-<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1">12.0.1</a></p>
 <pre><code>NOTE:
-* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+* cardano-node 12.0.1 requires a Dijkstra genesis file in both flat and
   enveloped configurations.
 
 * Node config now ships in the enveloped cardano-config format by default.

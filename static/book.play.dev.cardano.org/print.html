@@ -35,7 +35,7 @@
             const path_to_root = "";
             const default_light_theme = "light";
             const default_dark_theme = "navy";
-            window.path_to_searchindex_js = "searchindex-ce1c7c08.js";
+            window.path_to_searchindex_js = "searchindex-9c9428e7.js";
         </script>
         <!-- Start loading toc.js asap -->
         <script src="toc-4ed4a72d.js"></script>
@@ -194,7 +194,7 @@ It is the first blockchain platform to evolve out of a scientific philosophy and
 <p><em>Use the nagivation panel on the left to explore <a href="https://book.play.dev.cardano.org">The Cardano Book</a>.</em></p>
 <br />
 <hr><br />
-<center><sub><sup><span style="color:lightgray; font-style:italic">f9050fb41876584231ed938690ee011739c66404</span></sup></sub></center>
+<center><sub><sup><span style="color:lightgray; font-style:italic">c8d7b74b11d7521c6c0cb63addaa87a42f19161b</span></sup></sub></center>
 <div style="break-before: page; page-break-before: always;"></div>
 <h1 id="environments"><a class="header" href="#environments">Environments</a></h1>
 <p>The official Cardano Environment configuration files.</p>
@@ -210,10 +210,12 @@ It is the first blockchain platform to evolve out of a scientific philosophy and
 <blockquote>
 <p><strong>Preview is expected to hard fork to Dijkstra on Monday, 28 December 2026
 at 00:00 UTC.</strong> Operators are encouraged to upgrade to the
-<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">cardano-node 12.0.0 pre-release</a>
-before then to maintain uninterrupted syncing. Nodes running older versions
+<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1">cardano-node 12.0.1 pre-release</a>
+before then to maintain uninterrupted syncing. Nodes without Dijkstra support
 will stop syncing at the hard fork but can resume once upgraded with the
 corresponding configuration files.</p>
+<p><strong>The hard fork requires the 12.0.1 configuration files, even for nodes
+already running 12.0.0.</strong></p>
 </blockquote>
 <p>Usage: Testing release candidates and mainnet releases. Leads mainnet hard forks by at least 4 weeks.</p>
 <p>Ideally stays long running. Only if an issue is found after it forks that’s breaking should it be respun.</p>
@@ -232,9 +234,9 @@ corresponding configuration files.</p>
 <p>Consulted: SPOs</p>
 <p>Informed: Cardano Core Tribe, COO, Director of Engineering</p>
 <h4 id="configuration-files"><a class="header" href="#configuration-files">Configuration files</a></h4>
-<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1">12.0.1</a></p>
 <pre><code>NOTE:
-* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+* cardano-node 12.0.1 requires a Dijkstra genesis file in both flat and
   enveloped configurations.
 
 * Node config now ships in the enveloped cardano-config format by default.
@@ -398,15 +400,17 @@ Guardrails script UTxO: <code>dc06746a898fd230f164f47a3d749348b65655b8fb388ff275
 <blockquote>
 <p><strong>Preview is expected to hard fork to Dijkstra on Monday, 28 December 2026
 at 00:00 UTC.</strong> Operators are encouraged to upgrade to the
-<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">cardano-node 12.0.0 pre-release</a>
-before then to maintain uninterrupted syncing. Nodes running older versions
+<a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1">cardano-node 12.0.1 pre-release</a>
+before then to maintain uninterrupted syncing. Nodes without Dijkstra support
 will stop syncing at the hard fork but can resume once upgraded with the
 corresponding configuration files.</p>
+<p><strong>The hard fork requires the 12.0.1 configuration files, even for nodes
+already running 12.0.0.</strong></p>
 </blockquote>
 <h4 id="configuration-files-3"><a class="header" href="#configuration-files-3">Configuration files</a></h4>
-<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1">12.0.1</a></p>
 <pre><code>NOTE:
-* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+* cardano-node 12.0.1 requires a Dijkstra genesis file in both flat and
   enveloped configurations.
 
 * Node config now ships in the enveloped cardano-config format by default.
@@ -454,11 +458,11 @@ Guardrails script UTxO:</li>
 <h2 id="advanced-configuration-pre-production-testnet"><a class="header" href="#advanced-configuration-pre-production-testnet">Advanced Configuration: Pre-Production Testnet</a></h2>
 <p>Users wanting to test a cardano-node pre-release version on the pre-production
 environment may obtain compatible configuration files below.</p>
-<p>The latest version available is cardano-node pre-release <code>12.0.0</code>.</p>
+<p>The latest version available is cardano-node pre-release <code>12.0.1</code>.</p>
 <h4 id="configuration-files-4"><a class="header" href="#configuration-files-4">Configuration files</a></h4>
-<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0">12.0.0</a></p>
+<p>Compatible with cardano-node pre-release <a href="https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1">12.0.1</a></p>
 <pre><code>NOTE:
-* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+* cardano-node 12.0.1 requires a Dijkstra genesis file in both flat and
   enveloped configurations.
 
 * Node config now ships in the enveloped cardano-config format by default.
