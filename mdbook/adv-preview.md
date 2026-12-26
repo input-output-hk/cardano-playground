@@ -2,18 +2,21 @@
 
 > **Preview is expected to hard fork to Dijkstra on Monday, 28 December 2026
 > at 00:00 UTC.** Operators are encouraged to upgrade to the
-> [cardano-node 12.0.0 pre-release](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0)
-> before then to maintain uninterrupted syncing. Nodes running older versions
+> [cardano-node 12.0.1 pre-release](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1)
+> before then to maintain uninterrupted syncing. Nodes without Dijkstra support
 > will stop syncing at the hard fork but can resume once upgraded with the
 > corresponding configuration files.
+>
+> **The hard fork requires the 12.0.1 configuration files, even for nodes
+> already running 12.0.0.**
 
 #### Configuration files
 
-Compatible with cardano-node pre-release [12.0.0](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0)
+Compatible with cardano-node pre-release [12.0.1](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1)
 
 ```
 NOTE:
-* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+* cardano-node 12.0.1 requires a Dijkstra genesis file in both flat and
   enveloped configurations.
 
 * Node config now ships in the enveloped cardano-config format by default.

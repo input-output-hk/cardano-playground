@@ -3,15 +3,15 @@
 Users wanting to test a cardano-node pre-release version on the pre-production
 environment may obtain compatible configuration files below.
 
-The latest version available is cardano-node pre-release `12.0.0`.
+The latest version available is cardano-node pre-release `12.0.1`.
 
 #### Configuration files
 
-Compatible with cardano-node pre-release [12.0.0](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.0)
+Compatible with cardano-node pre-release [12.0.1](https://github.com/IntersectMBO/cardano-node/releases/tag/12.0.1)
 
 ```
 NOTE:
-* cardano-node 12.0.0 requires a Dijkstra genesis file in both flat and
+* cardano-node 12.0.1 requires a Dijkstra genesis file in both flat and
   enveloped configurations.
 
 * Node config now ships in the enveloped cardano-config format by default.
