@@ -4182,16 +4182,16 @@
     "cardano-db-sync-schema-ng": {
       "flake": false,
       "locked": {
-        "lastModified": 1795724828,
-        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
+        "lastModified": 1798370593,
+        "narHash": "sha256-JrPR3vXzS3OelZ/L0C5CTOyTzPPsX247t3s1oJquFYE=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
+        "rev": "6f455ba9f7bad6037702cf45771bc758376c26e9",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.9.0.0",
+        "ref": "refs/tags/preview-12",
         "repo": "cardano-db-sync",
         "type": "github"
       }
@@ -4284,16 +4284,16 @@
     "cardano-db-sync-service-ng": {
       "flake": false,
       "locked": {
-        "lastModified": 1795724828,
-        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
+        "lastModified": 1798370593,
+        "narHash": "sha256-JrPR3vXzS3OelZ/L0C5CTOyTzPPsX247t3s1oJquFYE=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
+        "rev": "6f455ba9f7bad6037702cf45771bc758376c26e9",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.9.0.0",
+        "ref": "refs/tags/preview-12",
         "repo": "cardano-db-sync",
         "type": "github"
       }
@@ -5300,11 +5300,11 @@
         "treefmt-nix": "treefmt-nix_14"
       },
       "locked": {
-        "lastModified": 1798313706,
-        "narHash": "sha256-53mCCxEqZS65R9b+l+bLjXOXy/QDIz096gCMcVIaKTE=",
+        "lastModified": 1798401729,
+        "narHash": "sha256-x6gYCEoTF9xrYiSi4q69IBHKeYu0nKFACog79hEEM8Q=",
         "owner": "input-output-hk",
         "repo": "cardano-parts",
-        "rev": "72f9df4574640d0a2135e4b9508e67a744d7a5e2",
+        "rev": "96788317445f839980bc78b27d3c860116a3260e",
         "type": "github"
       },
       "original": {

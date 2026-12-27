@@ -1044,24 +1044,6 @@ in
         ];
       };
 
-      # Pre-release node with db-sync from a custom input, e.g. preview on 12.0.0
-      # until a release db-sync parses its dijkstra genesis.
-      mkDbsyncPreCustom = dbsyncInput: {
-        imports = [
-          dbsync-pre
-          (nixos: {
-            cardano-parts.perNode.pkgs = {
-              cardano-db-sync = mkForce inputs.${dbsyncInput}.packages.x86_64-linux."cardano-db-sync:exe:cardano-db-sync";
-              cardano-db-tool = mkForce inputs.${dbsyncInput}.packages.x86_64-linux."cardano-db-tool:exe:cardano-db-tool";
-              cardano-db-sync-pkgs = mkForce {
-                inherit (nixos.config.cardano-parts.perNode.lib) cardanoLib;
-                cardanoDbSyncHaskellPackages.cardano-db-tool.components.exes.cardano-db-tool = nixos.config.cardano-parts.perNode.pkgs.cardano-db-tool;
-                schema = "${inputs.${dbsyncInput}}/schema";
-              };
-            };
-          })
-        ];
-      };
       # ogmios = {
       #   imports = [
       #     config.flake.cardano-parts.cluster.groups.default.meta.cardano-ogmios-service
@@ -1679,21 +1661,7 @@ in
       preview1-rel-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel c8idMithrilRelay (declMSigner "preview1-bp-a-1") (previewMesh ["preview2-rel-b-1" "preview3-rel-c-1"])];};
       preview1-rel-a-2 = {imports = [eu-central-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview2-rel-b-2" "preview3-rel-c-2"])];};
       preview1-rel-a-3 = {imports = [eu-central-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview2-rel-b-3" "preview3-rel-c-3"])];};
-      preview1-dbsync-a-1 = {
-        imports = [eu-central-1 (az "a") m8id-2xlarge (ebs 250) (group "preview1") (mkDbsyncPreCustom "cardano-db-sync-leios") smash previewSmash submit-api census ccfg previewZfs previewLsm inhibitNode];
-        # Temporary restore guards; release db-sync after the node reaches tip, then the clients.
-        systemd = let
-          appGuard.unitConfig.ConditionPathExists = "/state/preview-app-restore-complete";
-        in {
-          services = {
-            cardano-db-sync.unitConfig.ConditionPathExists = "/state/preview-dbsync-ready";
-            smash = appGuard;
-            cardano-submit-api = appGuard;
-            cardano-census = appGuard;
-          };
-          timers.cardano-census = appGuard;
-        };
-      };
+      preview1-dbsync-a-1 = {imports = [eu-central-1 (az "a") m8id-2xlarge (ebs 250) (group "preview1") dbsync-pre smash previewSmash submit-api census ccfg previewZfs previewLsm inhibitNode];};
       preview1-faucet-a-1 = {
         imports = [eu-central-1 (az "a") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode faucet faucetReleasePin previewFaucet];
         # Temporary restore guard; remove after acceptance along with inhibitNode.
@@ -1802,7 +1770,7 @@ in
       # Rel-a-4 addnl current release tests
       # Dbsync-a-2 is kept in stopped state unless actively needed for testing and excluded from the machine count alert
       mainnet1-dbsync-a-1 = {imports = [eu-central-1 r5-2xlarge (ebs 1000) (group "mainnet1") dbsync ccfg submit-api smash mainnetSmash dbsyncPub (openFwTcp 5432) traceMp census {services.cardano-db-sync.nodeRamAvailableMiB = 20480;}];};
-      mainnet1-dbsync-a-2 = {imports = [eu-central-1 r5-2xlarge (ebs 1000) (group "mainnet1") dbsync-pre ccfg submit-api smash mainnet2Smash traceMp {services.cardano-db-sync.nodeRamAvailableMiB = 20480;}];};
+      mainnet1-dbsync-a-2 = {imports = [eu-central-1 r5-2xlarge (ebs 1000) (group "mainnet1") dbsync ccfg submit-api smash mainnet2Smash traceMp {services.cardano-db-sync.nodeRamAvailableMiB = 20480;}];};
       mainnet1-rel-a-1 = {imports = [eu-central-1 r5-xlarge (ebs 400) (group "mainnet1") node ccfg bp mithrilSignerDisable ccMon logGc traceMp];};
       mainnet1-rel-a-2 = {imports = [eu-central-1 m5ad-xlarge (ebs 400) (group "mainnet1") node ccfg lsm ram8gib (openFwTcp 3001) traceMp];};
       mainnet1-rel-a-3 = {imports = [eu-central-1 m5ad-xlarge (ebs 400) (group "mainnet1") node-pre ccfg lsm ram8gib (openFwTcp 3001) traceMp];};
