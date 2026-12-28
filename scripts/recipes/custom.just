@@ -115,22 +115,17 @@ fund-transfer ENV SEND_ADDR LOVELACE UTXO="auto":
     # never the -ng variant.
     LEIOS_PIN=$(jq -r '.nodes[.nodes."cardano-node-leios".inputs."cardano-node-leios"].locked | "github:\(.owner)/\(.repo)/\(.rev)"' flake.lock)
     CARDANO_CLI="$(nix build -Lv "$LEIOS_PIN#cardano-cli" --no-link --print-out-paths)/bin/cardano-cli"
-  elif [ "${USE_SHELL_BINS:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ -n "${UNSTABLE:-}" ] && [ "${UNSTABLE:-}" != "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ "${UNSTABLE:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli-ng"
-  elif [[ "$ENV" =~ ^preprod$|^preview$ ]]; then
-    CARDANO_CLI="cardano-cli"
   else
-    CARDANO_CLI="cardano-cli-ng"
+    source scripts/bash-fns.sh
+    set_cardano_tools "$ENV"
   fi
 
   if [ -n "${ERA_CMD:-}" ]; then
     ERA="$ERA_CMD"
   elif [[ "$ENV" == "leios" ]]; then
     ERA="dijkstra"
+  elif [[ "$ENV" == preview ]]; then
+    ERA=$(jq -re .era <<< "$TIP" | tr '[:upper:]' '[:lower:]')
   else
     ERA="latest"
   fi
@@ -250,6 +245,9 @@ kes-rotate ENV CURRENT_KES_PERIOD:
     exit 1
   fi
 
+  source scripts/bash-fns.sh
+  set_cardano_tools "{{ENV}}"
+
   # Set parameters for block producers
   BPs=("{{ENV}}1-bp-a-1" "{{ENV}}2-bp-b-1" "{{ENV}}3-bp-c-1")
 
@@ -271,11 +269,6 @@ kes-rotate ENV CURRENT_KES_PERIOD:
     export CURRENT_KES_PERIOD="{{CURRENT_KES_PERIOD}}"
     export USE_ENCRYPTION="true"
     export USE_DECRYPTION="true"
-    if [[ "{{ENV}}" =~ preprod$|preview$ ]]; then
-      export UNSTABLE=false
-    else
-      export UNSTABLE=true
-    fi
 
     # Run the nix KES rotation job
     nix run .#job-rotate-kes-pools

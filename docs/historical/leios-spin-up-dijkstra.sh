@@ -26,7 +26,7 @@ alias db-truncater="$(nix build -Lv "$LEIOS_PIN#db-truncater" --no-link --print-
 alias cardano-node-ng=cardano-node
 alias cardano-cli-ng=cardano-cli
 alias db-analyser-ng=db-analyser
-alias db-analyser-ng=db-immutaliser
+alias db-immutaliser-ng=db-immutaliser
 alias db-synthesizer-ng=db-synthesizer
 alias db-truncater-ng=db-truncater
 

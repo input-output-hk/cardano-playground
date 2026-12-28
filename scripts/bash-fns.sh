@@ -2,6 +2,41 @@
 #
 # Various bash helper fns which aren't used enough to move to just recipes.
 
+# The dev shell caches the pinned defaults. Standalone recipes load them once.
+load_cardano_defaults() {
+  if [[ -z "${CARDANO_ENV_DEFAULTS:-}" ]]; then
+    CARDANO_ENV_DEFAULTS=$(nix eval --json .#cardano-parts.lib.environmentDefaults) || return 1
+    export CARDANO_ENV_DEFAULTS
+  fi
+}
+
+use_cardano_ng() {
+  [[ ${UNSTABLE:-${CARDANO_DEFAULT_UNSTABLE:-false}} == true && ${USE_SHELL_BINS:-} != true ]]
+}
+
+select_cardano_binaries() {
+  CARDANO_BIN_SUFFIX=""
+  if use_cardano_ng; then
+    CARDANO_BIN_SUFFIX=-ng
+  fi
+  CARDANO_CLI="cardano-cli$CARDANO_BIN_SUFFIX"
+}
+
+# A named network replaces sourced defaults. Only the operator sets UNSTABLE*.
+set_cardano_tools() {
+  local defaults
+  load_cardano_defaults || return 1
+  defaults=$(jq -er --arg network "$1" '
+    .[$network] | [.UNSTABLE, .UNSTABLE_LIB, .UNSTABLE_MITHRIL, .UNSTABLE_DBSYNC]
+    | if all(.[]; type == "boolean") then @tsv else error("Missing tool defaults for " + $network) end
+  ' <<< "$CARDANO_ENV_DEFAULTS") || return 1
+  # Only show-tool-defaults reads the DB Sync selection. It is fixed by Nix.
+  # shellcheck disable=SC2034
+  read -r CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL CARDANO_DBSYNC_NG <<< "$defaults"
+  export CARDANO_DEFAULT_UNSTABLE CARDANO_DEFAULT_UNSTABLE_LIB CARDANO_DEFAULT_UNSTABLE_MITHRIL
+  select_cardano_binaries
+}
+
 # The cli era command group for era typed work: tx bodies and signatures.
 # These have to match the node era and `latest` still aliases conway, so
 # export ERA_CMD to the node era where it is newer. Same variable the
@@ -248,7 +283,7 @@ run-node-faketime() (
   set -x
   if [ "${USE_SHELL_BINS:-}" = "true" ]; then
     CMD=$(alias cardano-node | cut -d"'" -f2)
-  elif [ "${UNSTABLE:-}" = "true" ]; then
+  elif use_cardano_ng; then
     CMD="cardano-node-ng"
   else
     CMD="cardano-node"
@@ -385,7 +420,7 @@ synth-restore() (
 synth-slots() (
   if [ "${USE_SHELL_BINS:-}" = "true" ]; then
     CMD=$(alias db-synthesizer | cut -d"'" -f2)
-  elif [ "${UNSTABLE:-}" = "true" ]; then
+  elif use_cardano_ng; then
     CMD="db-synthesizer-ng"
   else
     CMD="db-synthesizer"
@@ -405,7 +440,7 @@ synth-slots() (
 synth-epochs() (
   if [ "${USE_SHELL_BINS:-}" = "true" ]; then
     CMD=$(alias db-synthesizer | cut -d"'" -f2)
-  elif [ "${UNSTABLE:-}" = "true" ]; then
+  elif use_cardano_ng; then
     CMD="db-synthesizer-ng"
   else
     CMD="db-synthesizer"
@@ -422,8 +457,9 @@ synth-epochs() (
 )
 
 wait-for-mempool() (
+  [[ -n "${CARDANO_CLI:-}" ]] || select_cardano_binaries
   while true; do
-      [ "$(cardano-cli latest query tx-mempool info | jq -re .numberOfTxs || true)" = "0" ] && break;
+    [ "$("$CARDANO_CLI" latest query tx-mempool info | jq -re .numberOfTxs || true)" = "0" ] && break
     echo "Waiting for the mempool to settle..."
     sleep 2
   done
@@ -433,9 +469,9 @@ wait-for-mempool() (
 wait-for-tip() (
   TYPE="$1"
   TARGET="$2"
-
+  [[ -n "${CARDANO_CLI:-}" ]] || select_cardano_binaries
   while true; do
-      [ "$(jq -re ".$TYPE" <<< "$(cardano-cli latest query tip)")" = "$TARGET" ] && break;
+    [ "$("$CARDANO_CLI" latest query tip | jq -re ".$TYPE" || true)" = "$TARGET" ] && break
     sleep 2
   done
 )

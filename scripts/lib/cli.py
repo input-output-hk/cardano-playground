@@ -4,12 +4,10 @@ import subprocess
 from typing import Any
 
 def cardanoCliStr() -> str:
-    if(os.getenv('USE_SHELL_BINS') == "true"):
-        return("cardano-cli")
-    elif(os.getenv('UNSTABLE') == "true"):
-        return("cardano-cli-ng")
-    else:
-        return("cardano-cli")
+    unstable = os.getenv("UNSTABLE") or os.getenv("CARDANO_DEFAULT_UNSTABLE")
+    if unstable == "true" and os.getenv("USE_SHELL_BINS") != "true":
+        return "cardano-cli-ng"
+    return "cardano-cli"
 
 
 def createTransaction(start, end, txin, payments_txouts, utxo_address, utxo_signing_key_str, *network_args) -> tuple:
@@ -113,8 +111,8 @@ def getPParams(*network_args) -> str:
     return "pparams.json"
 
 
-def getPParamsJson(*network_args) -> Any:
-    p = subprocess.run([cardanoCliStr(), "latest", "query", "protocol-parameters", *network_args, "--out-file", "/dev/stdout"], stdout=subprocess.PIPE, check=True)
+def getPParamsJson(*network_args, era="latest") -> Any:
+    p = subprocess.run([cardanoCliStr(), era, "query", "protocol-parameters", *network_args, "--out-file", "/dev/stdout"], stdout=subprocess.PIPE, check=True)
     return json.loads(p.stdout)
 
 
@@ -127,9 +125,11 @@ def getTTL(*network_args, addnl_sec=3600) -> int:
 
 
 def signTx(tx_body_prefix, utxo_signing_key_str) -> str:
+    signed_tx = f"{tx_body_prefix}.txsigned"
     subprocess.run([
-        "bash", "-c",
-        f"cardano-cli latest transaction sign --tx-body-file {tx_body_prefix}.txbody"
-        f" --signing-key-file <(echo '{utxo_signing_key_str}')"
-        f" --out-file {tx_body_prefix}.txsigned"])
-    return f"{tx_body_prefix}.txsigned"
+        cardanoCliStr(), "latest", "transaction", "sign",
+        "--tx-body-file", f"{tx_body_prefix}.txbody",
+        "--signing-key-file", "/dev/stdin",
+        "--out-file", signed_tx,
+    ], input=utxo_signing_key_str, text=True, check=True)
+    return signed_tx

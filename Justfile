@@ -11,7 +11,7 @@ alias tf := tofu
 
 # Defaults
 null := ""
-stateDir := "STATEDIR=" + statePrefix / "$(basename $(git remote get-url origin))"
+stateDir := "STATEDIR=" + statePrefix / '$(basename -- "$(git remote get-url origin)")'
 statePrefix := "~/.local/share"
 
 # Machines provisioned directly by tofu, not managed by colmena/NixOS
@@ -326,13 +326,20 @@ dbsync-prep ENV HOST ACCTS="501":
   set -euo pipefail
   {{checkEnvWithoutOverride}}
 
+  source scripts/bash-fns.sh
+  set_cardano_tools "$ENV"
+
+  network_args=(--testnet-magic "$MAGIC")
+  if [[ "$ENV" == mainnet ]]; then
+    network_args=()
+  fi
   TMPFILE="/tmp/create-faucet-stake-keys-table-{{ENV}}.sql"
 
   echo "Creating stake key sql injection command for environment {{ENV}} (this will take a minute)..."
   NOMENU=true \
   scripts/setup-delegation-accounts.py \
     --print-only \
-    --testnet-magic "$MAGIC" \
+    "${network_args[@]}" \
     --wallet-mnemonic <(sops -d "secrets/envs/{{ENV}}/utxo-keys/faucet.mnemonic") \
     --signing-key-file <(sops -d "secrets/envs/{{ENV}}/utxo-keys/rich-utxo.skey") \
     --num-accounts {{ACCTS}} \
@@ -412,22 +419,19 @@ dedelegate-pools ENV *IDXS=null:
 
   source <(just set-default-cardano-env "{{ENV}}")
 
-  if [ "$(jq -re .syncProgress <<< "$(just query-tip "{{ENV}}")")" != "100.00" ]; then
+  TIP=$(just query-tip "{{ENV}}")
+  if [ "$(jq -re .syncProgress <<< "$TIP")" != "100.00" ]; then
     echo "Please wait until the local tip of environment {{ENV}} is 100.00 before dedelegation"
     exit 1
   fi
 
-  if [ "${USE_SHELL_BINS:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ -n "${UNSTABLE:-}" ] && [ "${UNSTABLE:-}" != "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ "${UNSTABLE:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli-ng"
-  elif [[ "$ENV" =~ ^preprod$|^preview$|^leios$ ]]; then
-    CARDANO_CLI="cardano-cli"
-  elif [[ "$ENV" =~ ^dijkstra$|^sanchonet$ ]]; then
-    CARDANO_CLI="cardano-cli-ng"
+  ERA=latest
+  if [[ "$ENV" == preview ]]; then
+    ERA="${ERA_CMD:-$(jq -re .era <<< "$TIP" | tr '[:upper:]' '[:lower:]')}"
   fi
+
+  source scripts/bash-fns.sh
+  set_cardano_tools "$ENV"
 
   echo
   read -p "Press any key to start de-delegating {{ENV}} faucet pool delegations for stake key indexes {{IDXS}}" -n 1 -r -s
@@ -435,17 +439,17 @@ dedelegate-pools ENV *IDXS=null:
   echo "Starting de-delegation of the following stake key indexes: {{IDXS}}"
   for i in {{IDXS}}; do
     echo "De-delegating index $i"
-    NOMENU=true scripts/restore-delegation-accounts.py \
+    NOMENU=true ERA_CMD="$ERA" scripts/restore-delegation-accounts.py \
       --testnet-magic "$MAGIC" \
       --signing-key-file <(just sops-decrypt-binary "secrets/envs/{{ENV}}/utxo-keys/rich-utxo.skey") \
       --wallet-mnemonic <(just sops-decrypt-binary "secrets/envs/{{ENV}}/utxo-keys/faucet.mnemonic") \
       --delegation-index "$i"
 
-    TXID=$(eval "$CARDANO_CLI" latest transaction txid --tx-file tx-deleg-account-$i-restore.txsigned | jq -r .txhash)
+    TXID=$("$CARDANO_CLI" "$ERA" transaction txid --tx-file tx-deleg-account-$i-restore.txsigned | jq -r .txhash)
     EXISTS="true"
 
     while [ "$EXISTS" = "true" ]; do
-      EXISTS=$(eval "$CARDANO_CLI" latest query tx-mempool tx-exists $TXID | jq -r .exists || true)
+      EXISTS=$("$CARDANO_CLI" "$ERA" query tx-mempool tx-exists $TXID | jq -r .exists || true)
       if [ "$EXISTS" = "true" ]; then
         echo "Pool de-delegation index $i tx still exists in the mempool, sleeping 5s: $TXID"
       else
@@ -582,17 +586,8 @@ query-tip ENV TESTNET_MAGIC=null:
   {{checkEnv}}
   {{stateDir}}
 
-  if [ "${USE_SHELL_BINS:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ -n "${UNSTABLE:-}" ] && [ "${UNSTABLE:-}" != "true" ]; then
-    CARDANO_CLI="cardano-cli"
-  elif [ "${UNSTABLE:-}" = "true" ]; then
-    CARDANO_CLI="cardano-cli-ng"
-  elif [[ "$ENV" =~ ^mainnet$|^preprod$|^preview$|^leios$ ]]; then
-    CARDANO_CLI="cardano-cli"
-  elif [[ "$ENV" =~ ^dijkstra$|^demo$|^sanchonet$ ]]; then
-    CARDANO_CLI="cardano-cli-ng"
-  fi
+  source scripts/bash-fns.sh
+  set_cardano_tools "$ENV"
 
   eval "$CARDANO_CLI" latest query tip \
     --socket-path "$STATEDIR/node-{{ENV}}.socket" \
@@ -641,10 +636,12 @@ save-ssh-config:
   $key.values.content | (parse --regex '(?ms)(.*)\n').capture0 | to text | save --force .ssh_config
   chmod 0600 .ssh_config
 
-# Set the shell's default node env - outputs export commands to stdout for sourcing
+# Set the shell's node connection and tool defaults for a network
 set-default-cardano-env ENV TESTNET_MAGIC=null:
   #!/usr/bin/env bash
   set -euo pipefail
+  # Propagate failures through source <(...) instead of sourcing an empty file.
+  trap 'echo "return 1"' EXIT
   {{checkEnv}}
   {{stateDir}}
 
@@ -654,15 +651,46 @@ set-default-cardano-env ENV TESTNET_MAGIC=null:
     exit 1
   fi
 
-  >&2 echo "Linking: $(ln -sfv "$STATEDIR/node-{{ENV}}.socket" node.socket)"
-  >&2 echo "Linking: $(ln -sfv "$STATEDIR/node-{{ENV}}.log" node.log)"
+  source scripts/bash-fns.sh
+  set_cardano_tools "$ENV"
+
+  ln -sfv "$STATEDIR/node-$ENV.socket" node.socket >&2
+  ln -sfv "$STATEDIR/node-$ENV.log" node.log >&2
   >&2 echo ""
   >&2 echo "To set environment variables in your shell, run:"
   >&2 echo "  source <(just set-default-cardano-env \"{{ENV}}\")"
 
-  echo "export CARDANO_NODE_SOCKET_PATH=\"$(pwd)/node.socket\""
-  echo "export CARDANO_NODE_NETWORK_ID=\"$MAGIC\""
-  echo "export TESTNET_MAGIC=\"$MAGIC\""
+  trap - EXIT
+  printf 'export CARDANO_NODE_SOCKET_PATH=%q\n' "$PWD/node.socket"
+  printf 'export CARDANO_NODE_NETWORK_ID=%q\nexport TESTNET_MAGIC=%q\n' "$MAGIC" "$MAGIC"
+  printf 'export CARDANO_DEFAULT_UNSTABLE=%q\n' "$CARDANO_DEFAULT_UNSTABLE"
+  printf 'export CARDANO_DEFAULT_UNSTABLE_LIB=%q\n' "$CARDANO_DEFAULT_UNSTABLE_LIB"
+  printf 'export CARDANO_DEFAULT_UNSTABLE_MITHRIL=%q\n' "$CARDANO_DEFAULT_UNSTABLE_MITHRIL"
+
+# Show local tool selections with current overrides for one or all networks
+show-tool-defaults ENV="":
+  #!/usr/bin/env bash
+  set -euo pipefail
+  source scripts/bash-fns.sh
+  load_cardano_defaults
+  networks="${1:-}"
+  if [[ -z "$networks" ]]; then
+    networks=$(jq -er 'keys[]' <<< "$CARDANO_ENV_DEFAULTS")
+  fi
+
+  row() { printf '%-12s %-16s %-10s %-14s %-18s %s\n' "$@"; }
+  row NETWORK CLI UNSTABLE UNSTABLE_LIB UNSTABLE_MITHRIL UNSTABLE_DBSYNC
+  while IFS= read -r network; do
+    (
+      set_cardano_tools "$network"
+      row "$network" "$CARDANO_CLI" "${UNSTABLE:-$CARDANO_DEFAULT_UNSTABLE}" \
+        "${UNSTABLE_LIB:-$CARDANO_DEFAULT_UNSTABLE_LIB}" "${UNSTABLE_MITHRIL:-$CARDANO_DEFAULT_UNSTABLE_MITHRIL}" "$CARDANO_DBSYNC_NG"
+    )
+  done <<< "$networks"
+  echo
+  echo "UNSTABLE, UNSTABLE_LIB and UNSTABLE_MITHRIL override the selected network's defaults."
+  echo "Process-compose uses the Nix defaults, including DB Sync, regardless of shell overrides."
+  echo "Leios start-node and pinned CLI recipes use the prototype binaries."
 
 # Show nix flake details
 show-flake *ARGS:
@@ -849,17 +877,15 @@ start-node ENV:
     exit 1
   fi
 
+  source scripts/bash-fns.sh
+  set_cardano_tools "{{ENV}}"
+
   # Stop any existing running local node env for a clean restart
   just stop-node "{{ENV}}"
   echo "Starting cardano-node for envrionment {{ENV}}"
   mkdir -p "$STATEDIR"
 
-  if [[ "{{ENV}}" =~ ^mainnet$|^preprod$|^preview$ ]]; then
-    UNSTABLE="${UNSTABLE:-false}"
-    UNSTABLE_LIB="${UNSTABLE_LIB:-false}"
-    UNSTABLE_MITHRIL="${UNSTABLE_MITHRIL:-false}"
-    USE_NODE_CONFIG_BP="${USE_NODE_CONFIG_BP:-false}"
-  elif [[ "{{ENV}}" == leios ]]; then
+  if [[ "{{ENV}}" == leios ]]; then
     # Resolve the leios node. Two modes, auto-selected:
     #
     #   1. If this repo declares a `cardano-node-leios` flake input
@@ -887,23 +913,11 @@ start-node ENV:
     fi
     export CARDANO_NODE_SHELL_BIN="$(nix build -Lv "$NODE_REF" --no-link --print-out-paths)/bin/cardano-node"
     export USE_SHELL_BINS=true
-    UNSTABLE="${UNSTABLE:-false}"
-    UNSTABLE_LIB="${UNSTABLE_LIB:-true}"
-    UNSTABLE_MITHRIL="${UNSTABLE_MITHRIL:-false}"
-    USE_NODE_CONFIG_BP="${USE_NODE_CONFIG_BP:-false}"
-  else
-    UNSTABLE="${UNSTABLE:-true}"
-    UNSTABLE_LIB="${UNSTABLE_LIB:-true}"
-    UNSTABLE_MITHRIL="${UNSTABLE_MITHRIL:-true}"
-    USE_NODE_CONFIG_BP="${USE_NODE_CONFIG_BP:-false}"
   fi
 
   # Set required entrypoint vars and run node in a new nohup background session
   ENVIRONMENT="{{ENV}}" \
-    UNSTABLE="$UNSTABLE" \
-    UNSTABLE_LIB="$UNSTABLE_LIB" \
-    UNSTABLE_MITHRIL="$UNSTABLE_MITHRIL" \
-    USE_NODE_CONFIG_BP="$USE_NODE_CONFIG_BP" \
+    USE_NODE_CONFIG_BP="${USE_NODE_CONFIG_BP:-false}" \
     DATA_DIR="$STATEDIR" \
     SOCKET_PATH="$STATEDIR/node-{{ENV}}.socket" \
     nohup setsid nix run .#run-cardano-node &> "$STATEDIR/node-{{ENV}}.log" & echo $! > "$STATEDIR/node-{{ENV}}.pid" &
@@ -1070,6 +1084,9 @@ truncate-chain ENV SLOT LEDGER_TYPE="in-mem":
     exit 1
   fi
 
+  source scripts/bash-fns.sh
+  set_cardano_tools "{{ENV}}"
+
   echo "Truncating cardano-node chain for envrionment {{ENV}} to slot {{SLOT}}"
   just stop-node "{{ENV}}"
   mkdir -p "$STATEDIR"
@@ -1095,23 +1112,18 @@ truncate-chain ENV SLOT LEDGER_TYPE="in-mem":
   )
 
   nix run .#job-gen-env-config &> /dev/null
-  if [[ "{{ENV}}" =~ ^mainnet$|^preprod$|^preview$ ]]; then
-    cp result/environments/config/{{ENV}}/*  "$STATEDIR/config/{{ENV}}/"
-    chmod -R +w "$STATEDIR/config/{{ENV}}/"
-    db-truncater "${TRUNC_ARGS[@]}"
-
-    echo "Truncation finished."
-    echo "Analyzing to confirm truncation.  This may take some time..."
-    db-analyser "${SYNTH_ARGS[@]}"
-  else
-    cp result/environments-pre/config/{{ENV}}/*  "$STATEDIR/config/{{ENV}}/"
-    chmod -R +w "$STATEDIR/config/{{ENV}}/"
-    db-truncater-ng "${TRUNC_ARGS[@]}"
-
-    echo "Truncation finished."
-    echo "Analyzing to confirm truncation.  This may take some time..."
-    db-analyser-ng "${SYNTH_ARGS[@]}"
+  configs=environments
+  if [[ "${UNSTABLE_LIB:-$CARDANO_DEFAULT_UNSTABLE_LIB}" == true ]]; then
+    configs=environments-pre
   fi
+  cp "result/$configs/config/{{ENV}}/"* "$STATEDIR/config/{{ENV}}/"
+  chmod -R +w "$STATEDIR/config/{{ENV}}/"
+
+  "db-truncater$CARDANO_BIN_SUFFIX" "${TRUNC_ARGS[@]}"
+
+  echo "Truncation finished."
+  echo "Analyzing to confirm truncation.  This may take some time..."
+  "db-analyser$CARDANO_BIN_SUFFIX" "${SYNTH_ARGS[@]}"
 
   echo
   echo "Note that db-truncater does not produce exact results."

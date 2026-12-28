@@ -123,8 +123,11 @@ utxo set initialized
 
 Faucet now needs to be funded with UTxOs for ADA requests and pool delegations.
 Pool delegation preparation also needs to be performed.  If not already
-started, start a node for the environment of interest and set up your shell
-environment:
+started, start a node for the environment of interest. Source the environment
+in the shell where you will run the funding and delegation scripts. This sets
+the node socket, network magic and `CARDANO_DEFAULT_*` tool selections for
+that network. Python uses `CARDANO_DEFAULT_UNSTABLE` to choose the CLI.
+An explicit `UNSTABLE=true` or `UNSTABLE=false` overrides that choice.
 ```bash
 just start-node "$ENV"
 source <(just set-default-cardano-env "$ENV")
