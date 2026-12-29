@@ -8,11 +8,14 @@
 #   TESTNET_MAGIC            Cardano testnet magic number
 #   CARDANO_NODE_SOCKET_PATH Path to the running cardano-node socket
 #   CARDANO_NODE_NETWORK_ID  Network ID (mirrors TESTNET_MAGIC)
+#   UNSTABLE                Override the network's CLI selection (true for -ng)
+#   USE_SHELL_BINS          Set true to use cardano-cli from PATH, e.g. a Leios pin
 #   DEBUG                    When set (any value), print commands before execution
 #
 # USAGE (run from repo root inside the devShell):
 #   query-delegation.nu [env]
 #   query-delegation.nu preview
+#   query-delegation.nu preview --drep-mark  # Full ledger query, potentially expensive
 #   query-delegation.nu preprod
 #   query-delegation.nu leios --group-regex '^leios(red)?[0-9]+$'
 # --group-regex overrides pool group discovery only; DRep and network totals
@@ -93,8 +96,21 @@ def resolve-env [environment?: string] {
     error make --unspanned {msg: "Provide an <environment> argument or set the ENV environment variable"}
   }
 }
-def check-network [environment: string] {
-  let expected = cardano-network $environment --optional | get -o magic
+def select-cli [network: record] {
+  if $env.USE_SHELL_BINS? == "true" { return "cardano-cli" }
+  let override = $env.UNSTABLE? | default ""
+  let unstable = if ($override | is-empty) {
+    $network.UNSTABLE? | default ($env.CARDANO_DEFAULT_UNSTABLE? == "true")
+  } else { $override == "true" }
+  if $unstable { "cardano-cli-ng" } else { "cardano-cli" }
+}
+def --wrapped run-cli [...args: string] {
+  let cli = $env.CARDANO_CLI
+  debug-cmd $cli $args
+  ^$cli ...$args
+}
+def check-network [environment: string, network: record] {
+  let expected = $network.magic?
   if $expected == null { return }
   for var in ["TESTNET_MAGIC", "CARDANO_NODE_NETWORK_ID"] {
     if ($var in $env) and ($env | get $var | into string) != $expected {
@@ -115,8 +131,7 @@ def net-args [] {
 }
 def check-node-synced [environment: string, net_args: list<string>] {
   let tip_json = try {
-    debug-cmd "cardano-cli" (["latest", "query", "tip"] | append $net_args)
-    ^cardano-cli latest query tip ...$net_args | from json
+    run-cli latest query tip ...$net_args | from json
   } catch {
     error make --unspanned {msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set?"}
   }
@@ -143,8 +158,7 @@ def find-pool-id-files [group: string] {
 }
 # ─── Query functions ─────────────────────────────────────────────────────────
 def query-pool-stake [pool_id: string, net_args: list<string>, --era: string] {
-  debug-cmd "cardano-cli" ([$era, "query", "stake-snapshot", "--stake-pool-id", $pool_id] | append $net_args)
-  let data = (^cardano-cli $era query stake-snapshot --stake-pool-id $pool_id ...$net_args | from json)
+  let data = (run-cli $era query stake-snapshot --stake-pool-id $pool_id ...$net_args | from json)
   # A pool absent from all three snapshots has no entry in pools.
   let pools = $data | get pools
   if ($pools | is-empty) {
@@ -171,24 +185,8 @@ def query-drep-info [vkey_path: string, net_args: list<string>, --era: string] {
   let f_vkey = (^mktemp --suffix .vkey | str trim)
   try {
     sops-decrypt $vkey_path | save --force $f_vkey
-    debug-cmd "cardano-cli" [
-      $era
-      "governance"
-      "drep"
-      "id"
-      "--drep-verification-key-file"
-      $f_vkey
-    ]
-    let drep_id = (^cardano-cli $era governance drep id --drep-verification-key-file $f_vkey | str trim)
-    debug-cmd "cardano-cli" ([
-      $era
-      "query"
-      "drep-state"
-      "--drep-verification-key-file"
-      $f_vkey
-      "--include-stake"
-    ] | append $net_args)
-    let state = (^cardano-cli $era query drep-state --drep-verification-key-file $f_vkey --include-stake ...$net_args | from json)
+    let drep_id = (run-cli $era governance drep id --drep-verification-key-file $f_vkey | str trim)
+    let state = (run-cli $era query drep-state --drep-verification-key-file $f_vkey --include-stake ...$net_args | from json)
     rm --force $f_vkey
     if ($state | is-empty) {
       return {
@@ -200,6 +198,7 @@ def query-drep-info [vkey_path: string, net_args: list<string>, --era: string] {
     let info = ($state | first | get 1)
     {
       drep_id: $drep_id
+      key_hash: ($state | first | get 0 | get -o keyHash)
       stake: ($info | get -o stake | default 0)
       expiry: ($info | get -o expiry | default null)
     }
@@ -210,12 +209,47 @@ def query-drep-info [vkey_path: string, net_args: list<string>, --era: string] {
     }
   }
 }
+# Sum the individual lovelace amounts here to avoid jq floating-point rounding.
+def summarize-drep-mark [amounts: record] {
+  let active = $amounts.active_stake | safe-sum
+  let expired = $amounts.expired_stake | safe-sum
+  let abstain = $amounts.always_abstain | safe-sum
+  let noconf = $amounts.always_noconf | safe-sum
+  let ours = $amounts.our_stake | safe-sum
+  {
+    stake_total: ($active + $expired + $abstain + $noconf)
+    active_stake: $active
+    expired_stake: $expired
+    always_abstain: $abstain
+    always_noconf: $noconf
+    our_stake: $ours
+    our_active_stake: (if $amounts.our_active { $ours } else { 0 })
+  }
+}
+# DReps have no native Mark snapshot. Estimate both our delegation and the
+# network distribution from a single full ledger query, even without a local DRep.
+const drep_mark_filter = path self drep-mark.jq
+def query-drep-mark [
+  drep
+  net_args: list<string>
+  --era: string
+  --epoch: int
+] {
+  try {
+    let id = if $drep == null or $drep.expiry == null { "" } else { $"drep-keyHash-($drep.key_hash)" }
+    print --stderr "  Estimating next-epoch DRep stake from the full ledger. This may take a while."
+    let amounts = (run-cli $era query ledger-state --output-json ...$net_args | ^jq -nce --stream --arg drep $id --argjson epoch $epoch -f $drep_mark_filter | from json)
+    summarize-drep-mark $amounts
+  } catch {|err|
+    print --stderr $"  Warning: DRep estimate unavailable. ($err.msg)"
+    null
+  }
+}
 # ─── Network-wide distribution queries ───────────────────────────────────────
 # Query DRep stake distribution and state for network-wide totals
 def query-drep-totals [epoch: int, net_args: list<string>, --era: string] {
   # drep-stake-distribution includes expired dreps and system dreps (alwaysAbstain, alwaysNoConfidence)
-  debug-cmd "cardano-cli" ([$era, "query", "drep-stake-distribution", "--all-dreps"] | append $net_args)
-  let drep_dist = (^cardano-cli $era query drep-stake-distribution --all-dreps ...$net_args | from json)
+  let drep_dist = (run-cli $era query drep-stake-distribution --all-dreps ...$net_args | from json)
   let dist_entries = ($drep_dist | transpose key value)
   let always_abstain = (
     $dist_entries | where key == "drep-alwaysAbstain" | get -o value | safe-sum
@@ -225,8 +259,7 @@ def query-drep-totals [epoch: int, net_args: list<string>, --era: string] {
   )
   let stake_total = ($dist_entries | get value | safe-sum)
   # drep-state with --include-stake gives per-drep expiry and stake (excludes system dreps)
-  debug-cmd "cardano-cli" ([$era, "query", "drep-state", "--all-dreps", "--include-stake"] | append $net_args)
-  let drep_state = (^cardano-cli $era query drep-state --all-dreps --include-stake ...$net_args | from json)
+  let drep_state = (run-cli $era query drep-state --all-dreps --include-stake ...$net_args | from json)
   let active_stake = (
     $drep_state | where { |e| ($e | get 1 | get -o expiry | default 0) >= $epoch } | each { |e| $e | get 1 | get -o stake | default 0 } | safe-sum
   )
@@ -247,8 +280,7 @@ def query-drep-totals [epoch: int, net_args: list<string>, --era: string] {
 }
 # Query SPO stake distribution for network-wide totals
 def query-pool-totals [net_args: list<string>, --era: string, --our-pools: list<string>] {
-  debug-cmd "cardano-cli" ([$era, "query", "spo-stake-distribution", "--all-spos"] | append $net_args)
-  let pool_dist = (^cardano-cli $era query spo-stake-distribution --all-spos ...$net_args | from json)
+  let pool_dist = (run-cli $era query spo-stake-distribution --all-spos ...$net_args | from json)
   pool-totals $pool_dist $our_pools
 }
 def pool-totals [pool_dist: list<any>, our_pools: list<string>]: nothing -> record {
@@ -282,6 +314,53 @@ def pct [numerator: int, denominator: int] {
   if $denominator == 0 { return "0.0000%" }
   let result = (($numerator | into float) / ($denominator | into float) * 100 | math round --precision 4)
   $"($result)%"
+}
+def drep-voting [totals: record, our_active_stake: int] {
+  let denominator = $totals.active_stake + $totals.always_noconf
+  $totals | merge {
+    denominator: $denominator
+    our_active_stake: $our_active_stake
+    share: (pct $our_active_stake $denominator)
+  }
+}
+def drep-summary [current: record, mark, --show-mark] {
+  let rows = [
+    {Metric: "DRep Stake Total", field: stake_total, Detail: "all dreps + system"}
+    {
+      Metric: "DRep Active Stake"
+      field: active_stake
+      Detail: $"($current.active_count) drep\(s\)"
+    }
+    {
+      Metric: "DRep Expired Stake"
+      field: expired_stake
+      Detail: $"($current.expired_count) drep\(s\) — excluded from voting"
+    }
+    {Metric: "Always Abstain", field: always_abstain, Detail: "excluded from denominator"}
+    {Metric: "Always No Confidence", field: always_noconf, Detail: "in denominator; votes Yes on NoConfidence"}
+    {Metric: "DRep Vote Denominator", field: denominator, Detail: "active + noConfidence"}
+    {
+      Metric: "Our Active DRep Stake"
+      field: our_active_stake
+      Detail: $current.share
+    }
+  ]
+  if not $show_mark {
+    return ($rows | each {|row|
+      {Metric: $row.Metric, Value: (lovelace-to-ada ($current | get $row.field)), Detail: $row.Detail}
+    })
+  }
+  $rows | each {|row|
+    {
+      Metric: $row.Metric
+      Current: (lovelace-to-ada ($current | get $row.field))
+      "Mark (next est.)": (if $mark == null { "n/a" } else { lovelace-to-ada ($mark | get $row.field) })
+    }
+  } | append {
+    Metric: "Our Voting Share"
+    Current: $current.share
+    "Mark (next est.)": ($mark.share? | default "n/a")
+  }
 }
 # Convert a protocol parameter threshold (number or {numerator, denominator}) to a percentage string
 def threshold-pct [val] {
@@ -328,12 +407,15 @@ def vote-projection [threshold, stake: record]: nothing -> record {
 def main [
     environment?: string  # Playground environment (e.g. "preview"); falls back to $ENV
     --group-regex: string # Pool group directory regex; default: ^<environment>\d+$
+    --drep-mark           # Estimate next-epoch DRep stake and voting share (full ledger query)
 ] {
   let env_name = (resolve-env $environment)
   let group_pattern = $group_regex | default $"^($env_name)\\d+$"
   # Validate the regex before querying the node or decrypting pool IDs.
   "" =~ $group_pattern | ignore
-  check-network $env_name
+  let network = cardano-network $env_name --optional
+  check-network $env_name $network
+  $env.CARDANO_CLI = select-cli $network
   let net = (net-args)
   print $"(ansi green_bold)Querying delegation for: ($env_name)(ansi reset)"
   print ""
@@ -389,9 +471,12 @@ def main [
   mut our_drep_stake: int = 0
   mut our_expired_drep_stake: int = 0
   mut our_drep_expired = false
-  if ($drep_vkey | path exists) {
+  let drep = if ($drep_vkey | path exists) {
     print -n "  Querying DRep...\r"
-    let drep = query-drep-info $drep_vkey $net --era $era
+    query-drep-info $drep_vkey $net --era $era
+  }
+  let mark = if $drep_mark { query-drep-mark $drep $net --era $era --epoch $current_epoch }
+  if $drep != null {
     $our_drep_expired = $drep.expiry != null and $drep.expiry < $current_epoch
     if $our_drep_expired {
       $our_expired_drep_stake = $drep.stake
@@ -400,16 +485,20 @@ def main [
       $drep.stake
     } else { 0 }
     print "                          "
-    let drep_row = [
+    let estimate = if $drep_mark {
       {
-        "DRep ID": $drep.drep_id
-        "Delegated Stake": (lovelace-to-ada $drep.stake)
-        "Expiry Epoch": ($drep.expiry | default "n/a" | into string)
-        Status: (if $drep.expiry == null { "unregistered" } else if $drep.expiry >= $current_epoch { "active" } else { "expired" })
+        "Mark (next est.)": (if $mark == null or $drep.expiry == null { "n/a" } else { lovelace-to-ada $mark.our_stake })
       }
-    ]
+    } else { {} }
+    let drep_row = {
+      "DRep ID": $drep.drep_id
+    } | merge $estimate | merge {
+      "Current Stake": (lovelace-to-ada $drep.stake)
+      "Expiry Epoch": ($drep.expiry | default "n/a" | into string)
+      Status: (if $drep.expiry == null { "unregistered" } else if $drep.expiry >= $current_epoch { "active" } else { "expired" })
+    }
     print "  DRep Delegation:"
-    print ($drep_row | table)
+    print ([$drep_row] | table)
   } else {
     print $"(ansi yellow)  No DRep found for ($env_name).(ansi reset)"
   }
@@ -421,48 +510,21 @@ def main [
   print -n "  Querying SPO distribution...\r"
   let pool_totals = query-pool-totals $net --era $era --our-pools $our_pool_hashes
   print "                                        "
+  # The full ledger dump can span a rollover even if its own epoch matched the first tip.
+  if $drep_mark and (check-node-synced $env_name $net).epoch != $current_epoch {
+    error make --unspanned {msg: "Epoch changed during the query. Rerun to compare stake in the same epoch."}
+  }
   # ── DRep voting denominator ───────────────────────────────────────────────
   # Denominator = active DRep stake + alwaysNoConfidence (alwaysAbstain and expired are excluded)
-  let drep_denominator = $drep_totals.active_stake + $drep_totals.always_noconf
-  let drep_summary = [
-    {
-      Metric: "DRep Stake Total"
-      Value: (lovelace-to-ada $drep_totals.stake_total)
-      Detail: "all dreps + system"
-    }
-    {
-      Metric: "DRep Active Stake"
-      Value: (lovelace-to-ada $drep_totals.active_stake)
-      Detail: $"($drep_totals.active_count) drep\(s\)"
-    }
-    {
-      Metric: "DRep Expired Stake"
-      Value: (lovelace-to-ada $drep_totals.expired_stake)
-      Detail: $"($drep_totals.expired_count) drep\(s\) — excluded from voting"
-    }
-    {
-      Metric: "Always Abstain"
-      Value: (lovelace-to-ada $drep_totals.always_abstain)
-      Detail: "excluded from denominator"
-    }
-    {
-      Metric: "Always No Confidence"
-      Value: (lovelace-to-ada $drep_totals.always_noconf)
-      Detail: "in denominator; votes Yes on NoConfidence"
-    }
-    {
-      Metric: "DRep Vote Denominator"
-      Value: (lovelace-to-ada $drep_denominator)
-      Detail: "active + noConfidence"
-    }
-    {
-      Metric: "Our Active DRep Stake"
-      Value: (lovelace-to-ada $our_drep_stake)
-      Detail: (pct $our_drep_stake $drep_denominator)
-    }
-  ]
+  let current = drep-voting $drep_totals $our_drep_stake
+  let drep_denominator = $current.denominator
+  let next = if $mark != null { drep-voting $mark $mark.our_active_stake }
   print "  DRep Governance Summary:"
-  print ($drep_summary | table)
+  print (drep-summary $current $next --show-mark=$drep_mark | table)
+  if $mark != null {
+    print $"  Mark estimates epoch ($current_epoch + 1) using live delegations, balances, proposal deposits and DRep expiry."
+    print "  Rewards and governance activity can still change the result. Voting projections below use current stake."
+  }
   # Use the same set snapshot for both sides of the forging percentage.
   print "  Pool Forging Summary (current set snapshot):"
   print ([
@@ -516,13 +578,11 @@ def main [
   print "  Hard forks count non-voters as No. Actual votes can change the approval ratio."
   print ""
   # ── Voting thresholds from protocol parameters ────────────────────────────
-  debug-cmd "cardano-cli" ([$era, "query", "protocol-parameters"] | append $net)
-  let pparams = (^cardano-cli $era query protocol-parameters ...$net | from json)
+  let pparams = (run-cli $era query protocol-parameters ...$net | from json)
   let dvt = ($pparams | get dRepVotingThresholds)
   let pvt = ($pparams | get poolVotingThresholds)
   # Committee threshold from gov-state
-  debug-cmd "cardano-cli" ([$era, "query", "gov-state"] | append $net)
-  let gov_state = (^cardano-cli $era query gov-state ...$net | from json)
+  let gov_state = (run-cli $era query gov-state ...$net | from json)
   let cc_threshold_raw = (
     $gov_state | get -o committee | get -o threshold | default 0
   )
