@@ -51,9 +51,6 @@ keys:
   - &leiosred9-bp-i-1 age1dxg5nq4u3hdpsg8pzpaeh40p7muj4r9hfw5sjd6efcnlj2dqz3zqcfhplw
   - &leiosred10-bp-j-1 age1eyvhtuftwvwhc7spapukdhpagjd7hvp4xvex3kq9cdup23nn9g9q5nz64p
 
-  # Sanchonet
-  - &sanchonet1-bp-a-1 age1sxhjqwnuf5duczjv5fwle492jpm7fhwunkwhp6agle6y75yqdeas586aaj
-
   # Mainnet, non-prod testing machines
   - &mainnet1-rel-a-1 age16m0sd0pyme79ds8jd380ctuc23p570djl0rnrp6xt28tce5ltvyql4hdgn
 
@@ -283,13 +280,6 @@ creation_rules:
     - age:
       - *sre
       - *leiosred10-bp-j-1
-
-  # Sanchonet specific
-  - path_regex: secrets/groups/sanchonet1/deploy/.*$
-    key_groups:
-    - age:
-      - *sre
-      - *sanchonet1-bp-a-1
 
   # Mainnet non-prod specific
   - path_regex: secrets/groups/mainnet1/deploy/.*$

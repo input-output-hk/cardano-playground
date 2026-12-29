@@ -31,22 +31,21 @@ touches the keys under the single group directory you passed.
 
 ## 1. Create the pool keys
 
+This example uses Preprod. Choose an unused group and pool name for your
+network and use its network magic and current era.
+
 ```bash
-# The CURRENT_KES_PERIOD can be calculated from dividing the absolute slot height by slots per kes period:
-# \
-  SLOT=$(cardano-cli query tip | jq .slot)
-# \
-  SLOTS_PER_KES_PERIOD=$(jq -r .slotsPerKESPeriod < "$PATH_TO/shelley-genesis.json")
-# \
-  CURRENT_KES_PERIOD=$(( $SLOT / $SLOTS_PER_KES_PERIOD ))
-ENV=sanchonet \
-  CURRENT_KES_PERIOD="562" \
-  POOL_NAMES="${ENV}1-bp-a-1" \
-  STAKE_POOL_DIR=secrets/groups/${ENV}1 \
-  TESTNET_MAGIC=4 \
+export ENV=preprod
+export TESTNET_MAGIC=1
+export ERA_CMD=conway
+export POOL_NAMES="${ENV}4-bp-a-1"
+export STAKE_POOL_DIR="secrets/groups/${ENV}4"
+
+SLOT=$(cardano-cli query tip --testnet-magic "$TESTNET_MAGIC" | jq -er .slot) &&
+SLOTS_PER_KES_PERIOD=$(jq -er .slotsPerKESPeriod "docs/environments/$ENV/shelley-genesis.json") &&
+CURRENT_KES_PERIOD=$((SLOT / SLOTS_PER_KES_PERIOD)) \
   USE_ENCRYPTION=true \
   USE_DECRYPTION=true \
-  ERA_CMD="conway" \
   nix run .#job-create-stake-pool-keys
 ```
 
@@ -56,15 +55,9 @@ Assuming that a rich key address or equivalent is already available and funded,
 set the desired parameters for the pool:
 
 ```bash
-# Here we turn on debug and set SUBMIT_TX false to review the transaction #
-# before submitting it to the network.  Pool metadata was not setup for this
-# temporary pool.
-ENV="sanchonet" \
-  DEBUG="true" \
-  POOL_NAMES="${ENV}1-bp-a-1" \
-  STAKE_POOL_DIR=secrets/groups/${ENV}1 \
-  ERA_CMD="conway" \
-  PAYMENT_KEY="secrets/envs/sanchonet/utxo-keys/rich-utxo" \
+# Use the exports from step 1. Review the transaction before submission.
+DEBUG="true" \
+  PAYMENT_KEY="secrets/envs/$ENV/utxo-keys/rich-utxo" \
   POOL_MARGIN="0.2" \
   POOL_PLEDGE="350000000000" \
   POOL_RELAY="$ENV-node.play.dev.cardano.org" \
@@ -76,8 +69,8 @@ ENV="sanchonet" \
   nix run .#job-register-stake-pools
 ```
 
-This will register the pool on chain and fund the pledge.  The pool will start
-forging blocks as early as the third epoch rollover after registration assuming
+After review, rerun with `SUBMIT_TX=true` to register the pool and fund the pledge.
+The pool can start forging blocks as early as the third epoch rollover after registration assuming
 sufficient stake.  The delay is required for stake to propagate through the
 "mark", "set", "go" phases at which point forging occurs.
 
@@ -420,10 +413,10 @@ shows:
 ```bash
 unset ENVIRONMENT
 unset UNSTABLE
-export DATA_DIR=workbench/sanchonet
-export NODE_CONFIG=$(pwd)/docs/environments-tmp/sanchonet/config.json
-export NODE_TOPOLOGY=$(pwd)/docs/environments-tmp/sanchonet/topology.json
-export SOCKET_PATH=$(pwd)/node-sanchonet.socket
+export DATA_DIR=workbench/custom
+export NODE_CONFIG=$(pwd)/docs/environments-tmp/custom/config.json
+export NODE_TOPOLOGY=$(pwd)/docs/environments-tmp/custom/topology.json
+export SOCKET_PATH=$(pwd)/node-custom.socket
 nix run .#run-cardano-node
 ```
 

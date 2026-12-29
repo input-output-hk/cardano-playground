@@ -121,7 +121,6 @@ with lib; {
       // (mkGroup "leiosred9" "leios" "leiosred-node.${dns}" "leiosred9-node.${dns}" false false)
       // (mkGroup "leiosred10" "leios" "leiosred-node.${dns}" "leiosred10-node.${dns}" false false)
       // (mkGroup "mainnet1" "mainnet" null null false false)
-      // (mkGroup "misc1" "misc" null null false false)
-      // (mkGroup "sanchonet1" "sanchonet" "sanchonet-node.${dns}" "sanchonet1-node.${dns}" false false);
+      // (mkGroup "misc1" "misc" null null false false);
   };
 }

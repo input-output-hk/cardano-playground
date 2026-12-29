@@ -88,7 +88,6 @@ def expected-magic [environment: string] { match $environment {
   "preprod" => "1"
   "dijkstra" => "6"
   "leios" => "164"
-  "sanchonet" => "4"
   _ => null
 } }
 def resolve-env [environment?: string] {

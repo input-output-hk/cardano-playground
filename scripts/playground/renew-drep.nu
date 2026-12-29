@@ -68,7 +68,6 @@ def main [
     mainnet: "764824073"
     preview: "2"
     preprod: "1"
-    sanchonet: "4"
     dijkstra: "6"
     leios: "164"
     demo: "42"

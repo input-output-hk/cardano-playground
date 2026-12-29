@@ -112,7 +112,6 @@ in
           ++ optionals (hasPrefix "leios" name) [amiZfs leiosLogging inputs.cardano-parts.nixosModules.profile-zfs-snapshots leiosSnapRetention]
           ++ optionals (hasPrefix "preview" name) [hiConn leiosTcp]
           ++ optionals (hasPrefix "preprod" name) [hiConn]
-          ++ optionals (hasPrefix "sanchonet" name) [node-sanchonet noBPerf]
           ++ optionals (hasPrefix "mainnet" name) [];
 
         cardano-parts.cluster.group = config.flake.cardano-parts.cluster.groups.${name};
@@ -308,10 +307,6 @@ in
       #     })
       #   ];
       # };
-
-      # SanchoNet peers on 11.2.4 and 11.3.0 encode perasSupport differently in
-      # N2N v16. Use v15 until the remaining 11.2.4 peers have upgraded.
-      node-sanchonet.services.cardano-node.extraNodeConfig.ExperimentalProtocolsEnabled = false;
 
       node-dijkstra = {
         services.cardano-node = {
@@ -1141,7 +1136,6 @@ in
       mainnet2Smash = {services.cardano-smash.serverAliases = ["mainnet2-smash.${domain}"];};
       preprodSmash = {services.cardano-smash.serverAliases = flatten (map (e: ["${e}.${domain}" "${e}.world.dev.cardano.org"]) ["preprod-smash" "preprod-explorer"]);};
       previewSmash = {services.cardano-smash.serverAliases = flatten (map (e: ["${e}.${domain}" "${e}.world.dev.cardano.org"]) ["preview-smash" "preview-explorer"]);};
-      sanchonetSmash = {services.cardano-smash.serverAliases = ["sanchonet-smash.${domain}"];};
 
       faucet = {
         imports = [
@@ -1560,18 +1554,6 @@ in
       #   };
       # };
 
-      sanchoPeers = {
-        services.cardano-node-topology.extraProducers = [
-          {
-            address = "sancho-testnet.able-pool.io";
-            port = 6002;
-            # Keep explicitly non-trustable and no advertise
-            trustable = true;
-            advertise = false;
-          }
-        ];
-      };
-
       ccfg = {services.cardano-node.configFormat = "enveloped";};
       #
       # profiled = {
@@ -1782,13 +1764,6 @@ in
       misc1-webserver-a-1 = {imports = [eu-central-1 t3a-medium (ebs 80) (group "misc1") webserver (varnishRamPct 50)];};
       misc1-wg-a-1 = {imports = [eu-central-1 t3a-medium (ebs 80) (group "misc1") nixosModules.wg-r2-tunnel disableAlertCount];};
       misc1-wg-b-1 = {imports = [eu-north-1 t3-medium (ebs 80) (group "misc1") nixosModules.wg-r2-tunnel disableAlertCount];};
-      # ---------------------------------------------------------------------------------------------------------
-
-      # ---------------------------------------------------------------------------------------------------------
-      # Sanchonet temporary machines, for disaster recovery testing with the community
-      sanchonet1-bp-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "sanchonet1") node-pre ccfg bp];};
-      sanchonet1-dbsync-a-1 = {imports = [eu-central-1 r6a-xlarge (ebs 250) (group "sanchonet1") dbsync-pre ccfg smash sanchonetSmash ccMon census submit-api];};
-      sanchonet1-rel-a-1 = {imports = [eu-central-1 r6a-large (ebs 80) (nodeRamPct 70) (group "sanchonet1") node-pre ccfg rel traceMp sanchoPeers ccfg ccMon];};
       # ---------------------------------------------------------------------------------------------------------
     };
 
