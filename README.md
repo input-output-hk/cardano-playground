@@ -50,6 +50,27 @@ start-node preprod
 set-default-cardano-env preprod
 ```
 
+### Nushell
+
+For a running node, load the same environment variables into the current shell.
+
+```nu
+just set-default-cardano-env preview --json | from json | load-env
+```
+
+To override network magic, put it before `--json`, for example
+`just set-default-cardano-env preview 123 --json | from json | load-env`.
+Only use a custom magic with a node configured for that network.
+Both output formats preserve explicit `UNSTABLE*` overrides.
+
+### Network defaults
+
+Run `just show-tool-defaults` to list the supported environments and tool
+selections. Recipes and Nushell scripts read `CARDANO_ENV_DEFAULTS` from
+the devShell or evaluate `nix eval --json .#cardano-parts.lib.environmentDefaults`
+when it is unset. Reload the devShell after changing the cardano-parts pin.
+Some operations, including chain truncation, support a subset of these networks.
+
 ## AWS
 
 From the parent AWS org, create an IAM identity center user with your name and

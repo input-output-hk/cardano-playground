@@ -18,6 +18,7 @@
 # --group-regex overrides pool group discovery only; DRep and network totals
 # still use the selected environment. All matching groups must belong to it.
 #   DEBUG=1 query-delegation.nu preview
+use ../lib/cardano-env.nu cardano-network
 # ─── SOPS helpers ─────────────────────────────────────────────────────────────
 def sops-config [file: string] {
   mut dir = if ($file | str starts-with '/') {
@@ -83,13 +84,6 @@ def lovelace-to-ada [lovelace: int] {
   $"(comma-sep $whole).($frac_padded) ADA"
 }
 # ─── Environment helpers ─────────────────────────────────────────────────────
-def expected-magic [environment: string] { match $environment {
-  "preview" => "2"
-  "preprod" => "1"
-  "dijkstra" => "6"
-  "leios" => "164"
-  _ => null
-} }
 def resolve-env [environment?: string] {
   if $environment != null {
     $environment
@@ -100,7 +94,7 @@ def resolve-env [environment?: string] {
   }
 }
 def check-network [environment: string] {
-  let expected = (expected-magic $environment)
+  let expected = cardano-network $environment --optional | get -o magic
   if $expected == null { return }
   for var in ["TESTNET_MAGIC", "CARDANO_NODE_NETWORK_ID"] {
     if ($var in $env) and ($env | get $var | into string) != $expected {

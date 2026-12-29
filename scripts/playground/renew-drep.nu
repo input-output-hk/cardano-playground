@@ -1,6 +1,7 @@
 #!/usr/bin/env nu
 # Renew a registered DRep without changing its anchor or casting a vote.
 # Guide: docs/explain/renew-drep.md
+use ../lib/cardano-env.nu cardano-network
 const script_path = path self
 def fail [message: string]: nothing -> any { error make --unspanned {msg: $message} }
 # Quote arguments for Bash, including paths containing apostrophes.
@@ -64,16 +65,7 @@ def main [
     ^bash -c $supervisor renew-drep ...$args
     return
   }
-  let magics = {
-    mainnet: "764824073"
-    preview: "2"
-    preprod: "1"
-    dijkstra: "6"
-    leios: "164"
-    demo: "42"
-  }
-  if $environment not-in ($magics | columns) { fail "Unknown environment" }
-  let magic = $magics | get $environment
+  let magic = cardano-network $environment | get magic
   if ($env.TESTNET_MAGIC? | default '' | into string) != $magic { fail $"Source the ($environment) node environment first." }
   if ($env.CARDANO_NODE_SOCKET_PATH? | is-empty) { fail "CARDANO_NODE_SOCKET_PATH is unset." }
   let cli_paths = which $cli
