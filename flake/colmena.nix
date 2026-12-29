@@ -1656,7 +1656,7 @@ in
       # # Remove inhibitNode per host after restoring and checking its state.
       # # Keep the BP and Mithril relay in AZ a, the in-memory relay in b and the TCP-tuned relay in c.
 
-      preview1-bp-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode bp mithrilRelease (declMRel "preview1-rel-a-1") ccMon dmqPreviewBp];};
+      preview1-bp-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode bp (declMRel "preview1-rel-a-1") ccMon dmqPreviewBp];};
       preview1-rel-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel c8idMithrilRelay (declMSigner "preview1-bp-a-1") (previewMesh ["preview2-rel-b-1" "preview3-rel-c-1"])];};
       preview1-rel-a-2 = {imports = [eu-central-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview2-rel-b-2" "preview3-rel-c-2"])];};
       preview1-rel-a-3 = {imports = [eu-central-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview2-rel-b-3" "preview3-rel-c-3"])];};
@@ -1672,12 +1672,12 @@ in
       preview1-test-a-2 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs inhibitNode noBPerf logGc submit-api dmqPreviewRelay];};
       preview1-test-a-3 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode submit-api noBPerf];};
 
-      preview2-bp-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode bp mithrilRelease (declMRel "preview2-rel-b-1") ccMon];};
+      preview2-bp-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode bp (declMRel "preview2-rel-b-1") ccMon];};
       preview2-rel-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel c8idMithrilRelay (declMSigner "preview2-bp-b-1") (previewMesh ["preview1-rel-a-1" "preview3-rel-c-1"])];};
       preview2-rel-b-2 = {imports = [eu-west-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview1-rel-a-2" "preview3-rel-c-2"])];};
       preview2-rel-b-3 = {imports = [eu-west-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview3-rel-c-3"])];};
 
-      preview3-bp-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode bp traceMp mithrilRelease (declMRel "preview3-rel-c-1")];};
+      preview3-bp-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode bp traceMp (declMRel "preview3-rel-c-1")];};
       preview3-rel-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode rel traceMp c8idMithrilRelay (declMSigner "preview3-bp-c-1") (previewMesh ["preview1-rel-a-1" "preview2-rel-b-1"])];};
       preview3-rel-c-2 = {imports = [us-east-2 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs inhibitNode rel traceMp (previewMesh ["preview1-rel-a-2" "preview2-rel-b-2"])];};
       preview3-rel-c-3 = {imports = [us-east-2 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode rel traceMp tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview2-rel-b-3"])];};
