@@ -32,29 +32,34 @@ Note that the nix version must be at least `2.17` and `fetch-closure`,
 `flakes` and `nix-command` must be included in your nix config for
 `experimental-features`.
 
-## Shell convenience functions
+## Local node environment, and shell convenience functions
 
-For easier interaction with cardano node, add these functions to `~/.bashrc` or `~/.zshrc`:
+### Bash/Zsh
+
+Start a node with:
+```bash
+just start-node <env>
+source <(just set-default-cardano-env <env>)
+```
+
+For easier interaction with cardano node, optionally add these functions to `~/.bashrc` or `~/.zshrc`:
 
 ```bash
 set-default-cardano-env() { source <(just set-default-cardano-env "$1"); }
 start-node() { just start-node "$1" && set-default-cardano-env "$1"; }
 ```
 
-The `start-node` function starts cardano node for the specified environment, and calls `set-default-cardano-env`.
-The `set-default-cardano-env` function sets up env vars for cardano-cli to use.
-
+Then you can just do:
 ```bash
-# E.G.
-start-node preprod
-set-default-cardano-env preprod
+start-node preview  # This also runs set-default-cardano-env.
+# If you also need to access it in another shell:
+set-default-cardano-env preview
 ```
 
 ### Nushell
 
-For a running node, load the same environment variables into the current shell.
-
 ```nu
+just start-node preview
 just set-default-cardano-env preview --json | from json | load-env
 ```
 
