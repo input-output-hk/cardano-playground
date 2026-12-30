@@ -569,6 +569,13 @@ in
         ...
       }: {
         imports = [inputs.dmq-node.nixosModules.dmq-node];
+        # Stop DMQ before cardano-node closes its socket (BearerClosed).
+        # NixOS may stop and start the node in separate activation steps.
+        systemd.services.dmq-node = {
+          after = ["cardano-node.service"];
+          partOf = ["cardano-node.service"];
+          wantedBy = ["cardano-node.service"];
+        };
         services = {
           alloy = {
             systemdUnitInclude = "${options.services.alloy.systemdUnitInclude.default}|(^dmq-node.*)";
