@@ -111,7 +111,7 @@ in
         imports =
           optionals (hasPrefix "dijkstra" name) [node-dijkstra amiZfs]
           ++ optionals (hasPrefix "leios" name) [amiZfs leiosLogging inputs.cardano-parts.nixosModules.profile-zfs-snapshots leiosSnapRetention]
-          ++ optionals (hasPrefix "preview" name) [hiConn leiosTcp ccfg previewZfs]
+          ++ optionals (hasPrefix "preview" name) [hiConn leiosTcp ccfg previewZfs previewLeiosLogging]
           ++ optionals (hasPrefix "preprod" name) [hiConn]
           ++ optionals (hasPrefix "mainnet" name) [];
 
@@ -1389,6 +1389,27 @@ in
             softLimit = 768;
             delay = 5;
           };
+        };
+      };
+
+      previewLeiosLogging = {config, ...}: {
+        imports = [nixosModules.leios-alloy-logs];
+
+        # Alloy needs JSON on stdout. Keep the existing metrics and forwarder backends.
+        services.cardano-node.extraNodeConfig.TraceOptions = {
+          "".backends =
+            map
+            (backend:
+              if hasPrefix "Stdout " backend
+              then "Stdout MachineFormat"
+              else backend)
+            config.services.cardano-node.nodeConfig.TraceOptions."".backends;
+
+          # Expose vote tallies, announcement fan-in and served EB/transaction batches.
+          "Leios.VoteState.VoteAdded".severity = "Debug";
+          "LeiosNotify.Remote.Receive.BlockAnnouncement".severity = "Debug";
+          "LeiosFetch.Server.BlockServed".severity = "Info";
+          "LeiosFetch.Server.TxsServed".severity = "Info";
         };
       };
 
