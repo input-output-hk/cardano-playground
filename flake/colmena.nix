@@ -68,7 +68,6 @@ in
       # t3a-xlarge.aws.instance.instance_type = "t3a.xlarge";
 
       # Helper fns:
-      # # Preview rebuild helpers. Enable these before the first replacement.
       az = suffix: {config, ...}: {
         aws.instance.availability_zone = "${config.aws.region}${suffix}";
       };
@@ -81,9 +80,11 @@ in
         };
       };
 
+      # DB Sync uses dbsync-pre with its own disk and heap sizing.
+      previewNode = {imports = [node-pre (ebs 150) (nodeRamPct 70)];};
       previewLsm = lsmPath "/ephemeral/cardano-node/lsm/";
 
-      # Add each cross-region peer as it enters the inventory.
+      # Only include cross-region peers present in the inventory.
       previewMesh = peers: eRel (filter (peer: hasAttr peer nixosConfigurations) peers);
 
       ebs = size: {aws.instance.root_block_device.volume_size = mkDefault size;};
@@ -110,7 +111,7 @@ in
         imports =
           optionals (hasPrefix "dijkstra" name) [node-dijkstra amiZfs]
           ++ optionals (hasPrefix "leios" name) [amiZfs leiosLogging inputs.cardano-parts.nixosModules.profile-zfs-snapshots leiosSnapRetention]
-          ++ optionals (hasPrefix "preview" name) [hiConn leiosTcp]
+          ++ optionals (hasPrefix "preview" name) [hiConn leiosTcp ccfg previewZfs]
           ++ optionals (hasPrefix "preprod" name) [hiConn]
           ++ optionals (hasPrefix "mainnet" name) [];
 
@@ -837,6 +838,7 @@ in
       # Add inhibitNode to a host's imports before restoring state. The marker
       # must be absent until the restore is complete. Then create it and start
       # the units manually, or remove inhibitNode and redeploy.
+      # deadnix: skip
       inhibitNode = {config, ...}: let
         guard.unitConfig.ConditionPathExists = "/state/ephemeral-restore-complete";
         instances = config.services.cardano-node.instances;
@@ -1445,7 +1447,18 @@ in
       # };
 
       amiZfs = {imports = [nixosModules.ami];};
-      eZfs.services.aws.ec2.ephemeral.fsType = "zfs";
+      eZfs = {config, ...}: let
+        ephemeral = config.services.aws.ec2.ephemeral;
+      in {
+        services.aws.ec2.ephemeral.fsType = "zfs";
+        assertions = [
+          {
+            # Older cardano-parts pins expose the setup service only on instance-store hosts.
+            assertion = ephemeral.hasEphemeral or (hasAttr ephemeral.serviceName config.systemd.services);
+            message = "${config.networking.hostName} uses ephemeral ZFS but ${config.aws.instance.instance_type} has no recognized instance storage. Select an instance-store-backed EC2 type.";
+          }
+        ];
+      };
       # legacyT = {services.cardano-node.useLegacyTracing = true;};
       noBPerf = {services.blockperf.enable = false;};
 
@@ -1667,36 +1680,29 @@ in
       # ---------------------------------------------------------------------------------------------------------
 
       # ---------------------------------------------------------------------------------------------------------
-      # Preview, one-third on release tag, two-thirds on pre-release tag
-      # # Preview rebuild. Replace the old declarations one machine at a time.
-      # # Remove inhibitNode per host after restoring and checking its state.
-      # # Keep the BP and Mithril relay in AZ a, the in-memory relay in b and the TCP-tuned relay in c.
-
-      preview1-bp-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode bp (declMRel "preview1-rel-a-1") ccMon dmqPreviewBp];};
-      preview1-rel-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel c8idMithrilRelay (declMSigner "preview1-bp-a-1") (previewMesh ["preview2-rel-b-1" "preview3-rel-c-1"])];};
-      preview1-rel-a-2 = {imports = [eu-central-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview2-rel-b-2" "preview3-rel-c-2"])];};
-      preview1-rel-a-3 = {imports = [eu-central-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview2-rel-b-3" "preview3-rel-c-3"])];};
-      preview1-dbsync-a-1 = {imports = [eu-central-1 (az "a") m8id-2xlarge (ebs 250) (group "preview1") dbsync-pre smash previewSmash submit-api census ccfg previewZfs previewLsm inhibitNode];};
-      preview1-faucet-a-1 = {
-        imports = [eu-central-1 (az "a") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode faucet faucetReleasePin previewFaucet];
-        # Temporary restore guard; remove after acceptance along with inhibitNode.
-        systemd.services.cardano-faucet.unitConfig.ConditionPathExists = "/state/preview-app-restore-complete";
-      };
+      # Preview, all on the pre-release node
+      # Each region has the BP and Mithril relay in AZ a, the in-memory relay in b and the TCP-tuned relay in c.
+      preview1-bp-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (group "preview1") previewNode previewLsm bp (declMRel "preview1-rel-a-1") ccMon dmqPreviewBp];};
+      preview1-rel-a-1 = {imports = [eu-central-1 (az "a") c8id-xlarge (group "preview1") previewNode previewLsm rel c8idMithrilRelay (declMSigner "preview1-bp-a-1") (previewMesh ["preview2-rel-b-1" "preview3-rel-c-1"])];};
+      preview1-rel-a-2 = {imports = [eu-central-1 (az "b") m8id-xlarge (group "preview1") previewNode rel (previewMesh ["preview2-rel-b-2" "preview3-rel-c-2"])];};
+      preview1-rel-a-3 = {imports = [eu-central-1 (az "c") c8id-xlarge (group "preview1") previewNode previewLsm rel tcpTxOpt (previewMesh ["preview2-rel-b-3" "preview3-rel-c-3"])];};
+      preview1-dbsync-a-1 = {imports = [eu-central-1 (az "a") m8id-2xlarge (ebs 250) (group "preview1") dbsync-pre smash previewSmash submit-api census previewLsm];};
+      preview1-faucet-a-1 = {imports = [eu-central-1 (az "a") m8id-xlarge (group "preview1") previewNode previewLsm faucet faucetReleasePin previewFaucet];};
 
       # Lsm and in-mem pre-release backend testing
-      preview1-test-a-1 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode noBPerf dmqPreviewRelay previewFirehose];};
-      preview1-test-a-2 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs inhibitNode noBPerf logGc submit-api dmqPreviewRelay];};
-      preview1-test-a-3 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode submit-api noBPerf];};
+      preview1-test-a-1 = {imports = [eu-central-1 c8id-xlarge (group "preview1") previewNode previewLsm noBPerf dmqPreviewRelay previewFirehose];};
+      preview1-test-a-2 = {imports = [eu-central-1 m8id-xlarge (group "preview1") previewNode noBPerf logGc submit-api dmqPreviewRelay];};
+      preview1-test-a-3 = {imports = [eu-central-1 c8id-xlarge (group "preview1") previewNode previewLsm submit-api noBPerf];};
 
-      preview2-bp-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode bp (declMRel "preview2-rel-b-1") ccMon];};
-      preview2-rel-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel c8idMithrilRelay (declMSigner "preview2-bp-b-1") (previewMesh ["preview1-rel-a-1" "preview3-rel-c-1"])];};
-      preview2-rel-b-2 = {imports = [eu-west-1 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs inhibitNode rel (previewMesh ["preview1-rel-a-2" "preview3-rel-c-2"])];};
-      preview2-rel-b-3 = {imports = [eu-west-1 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview2") node-pre ccfg previewZfs previewLsm inhibitNode rel tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview3-rel-c-3"])];};
+      preview2-bp-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (group "preview2") previewNode previewLsm bp (declMRel "preview2-rel-b-1") ccMon];};
+      preview2-rel-b-1 = {imports = [eu-west-1 (az "a") c8id-xlarge (group "preview2") previewNode previewLsm rel c8idMithrilRelay (declMSigner "preview2-bp-b-1") (previewMesh ["preview1-rel-a-1" "preview3-rel-c-1"])];};
+      preview2-rel-b-2 = {imports = [eu-west-1 (az "b") m8id-xlarge (group "preview2") previewNode rel (previewMesh ["preview1-rel-a-2" "preview3-rel-c-2"])];};
+      preview2-rel-b-3 = {imports = [eu-west-1 (az "c") c8id-xlarge (group "preview2") previewNode previewLsm rel tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview3-rel-c-3"])];};
 
-      preview3-bp-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode bp traceMp (declMRel "preview3-rel-c-1")];};
-      preview3-rel-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode rel traceMp c8idMithrilRelay (declMSigner "preview3-bp-c-1") (previewMesh ["preview1-rel-a-1" "preview2-rel-b-1"])];};
-      preview3-rel-c-2 = {imports = [us-east-2 (az "b") m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs inhibitNode rel traceMp (previewMesh ["preview1-rel-a-2" "preview2-rel-b-2"])];};
-      preview3-rel-c-3 = {imports = [us-east-2 (az "c") c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview3") node-pre ccfg previewZfs previewLsm inhibitNode rel traceMp tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview2-rel-b-3"])];};
+      preview3-bp-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (group "preview3") previewNode previewLsm bp traceMp (declMRel "preview3-rel-c-1")];};
+      preview3-rel-c-1 = {imports = [us-east-2 (az "a") c8id-xlarge (group "preview3") previewNode previewLsm rel traceMp c8idMithrilRelay (declMSigner "preview3-bp-c-1") (previewMesh ["preview1-rel-a-1" "preview2-rel-b-1"])];};
+      preview3-rel-c-2 = {imports = [us-east-2 (az "b") m8id-xlarge (group "preview3") previewNode rel traceMp (previewMesh ["preview1-rel-a-2" "preview2-rel-b-2"])];};
+      preview3-rel-c-3 = {imports = [us-east-2 (az "c") c8id-xlarge (group "preview3") previewNode previewLsm rel traceMp tcpTxOpt (previewMesh ["preview1-rel-a-3" "preview2-rel-b-3"])];};
       # ---------------------------------------------------------------------------------------------------------
 
       # ---------------------------------------------------------------------------------------------------------
