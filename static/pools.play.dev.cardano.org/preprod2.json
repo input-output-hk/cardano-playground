@@ -1,0 +1,6 @@
+{
+  "name": "IOG Preprod Pool 2",
+  "description": "Input Output Global pool on the Cardano Preprod testnet",
+  "ticker": "IOG2",
+  "homepage": "https://book.play.dev.cardano.org/env-preprod.html"
+}
