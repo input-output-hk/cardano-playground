@@ -4165,16 +4165,16 @@
     "cardano-db-sync-schema": {
       "flake": false,
       "locked": {
-        "lastModified": 1795724828,
-        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
+        "lastModified": 1798577909,
+        "narHash": "sha256-OIQBeD4xrHrwfkTNL35DPWWeJMi1NvYlIdDFH/0ORVo=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
+        "rev": "6658252301aa9472f3d7a0ca32e0b66654b54089",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.9.0.0",
+        "ref": "refs/tags/13.9.0.1",
         "repo": "cardano-db-sync",
         "type": "github"
       }
@@ -4267,16 +4267,16 @@
     "cardano-db-sync-service": {
       "flake": false,
       "locked": {
-        "lastModified": 1795724828,
-        "narHash": "sha256-8w/VB7ZisK8vVwIHZO0tL8xup8cEfkJTdm+dtvcaIrU=",
+        "lastModified": 1798577909,
+        "narHash": "sha256-OIQBeD4xrHrwfkTNL35DPWWeJMi1NvYlIdDFH/0ORVo=",
         "owner": "IntersectMBO",
         "repo": "cardano-db-sync",
-        "rev": "c49b7268a2f33ed0eb2e3341ad8fa15005fddfad",
+        "rev": "6658252301aa9472f3d7a0ca32e0b66654b54089",
         "type": "github"
       },
       "original": {
         "owner": "IntersectMBO",
-        "ref": "13.9.0.0",
+        "ref": "refs/tags/13.9.0.1",
         "repo": "cardano-db-sync",
         "type": "github"
       }
@@ -5300,11 +5300,11 @@
         "treefmt-nix": "treefmt-nix_14"
       },
       "locked": {
-        "lastModified": 1798574648,
-        "narHash": "sha256-LTv4KIy3bczpv8gLNdTv6FbwukSmJzOeokhIwHMlGZs=",
+        "lastModified": 1798586164,
+        "narHash": "sha256-US2E1Y/45pyBHeAs/N/8YD7+XrF4p8lulEFXwe1U0Ic=",
         "owner": "input-output-hk",
         "repo": "cardano-parts",
-        "rev": "6f4a237f0de966d973f50f0d2711839f7c0d1e99",
+        "rev": "dd2382e32644b8a3ac9706fd69bc15b849222441",
         "type": "github"
       },
       "original": {
