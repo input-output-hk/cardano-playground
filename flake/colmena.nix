@@ -475,21 +475,29 @@ in
 
         services.fail2ban.jails = let
           inboundFilter = {
+            INCLUDES.before = "common.conf";
             Init.journalmatch = "_SYSTEMD_UNIT=cardano-node.service";
-            # Leios logs JSON (addr or address). Preview also uses human-readable
-            # journal lines. Fail2ban prefixes the message with host and process.
-            # Indent the second regex as an INI continuation.
-            Definition.failregex = concatStringsSep "\n            " [
-              ''"ns"\s*:\s*"Net\.ConnectionManager\.Remote\.IncludeConnection"(?=.*"provenance"\s*:\s*"Inbound").*"remoteAddress"\s*:\s*\{\s*"addr(?:ess)?"\s*:\s*"<HOST>"''
-              ''^\s*(?:(?:[\w.-]+ )?cardano-node(?:-start)?(?:\[\d+\])?: )?(?:\[[^]\r\n]*\])?\[[\w.-]+:Net\.ConnectionManager\.Remote\.IncludeConnection\]\(Debug,\d+\)\s+TrIncludeConnection Inbound <HOST>:\d+\s*$''
-            ];
+            Definition = {
+              _daemon = "cardano-node(?:-start)?";
+              _ns = ''Net\.ConnectionManager\.Remote\.IncludeConnection'';
+              # Match numeric peer addresses in human and JSON traces. Keep the
+              # second pattern indented for INI continuation. Recheck both
+              # formats after node upgrades using the jails' Total failed counts.
+              failregex = concatStringsSep "\n            " [
+                ''^%(__prefix_line)s(?:\[[^]]*\])?\[[\w.-]+:%(_ns)s\]\([^)]+\)\s+TrIncludeConnection Inbound <ADDR>:\d+\s*$''
+                ''^%(__prefix_line)s\{(?=.*"ns"\s*:\s*"%(_ns)s")(?=.*"provenance"\s*:\s*"Inbound").*"remoteAddress"\s*:\s*\{[^{}]*"addr(?:ess)?"\s*:\s*"<ADDR>"''
+              ];
+            };
           };
           inboundSettings = {
-            # The node's UID logs land in user-*.journal, excluded by
-            # SYSTEM_ONLY. Keep the node-unit journalmatch while reading both.
-            backend = "systemd[journalflags=0]";
+            # journalflags=1 (SD_JOURNAL_LOCAL_ONLY) reads local system and user
+            # journals. Fail2Ban's default of 4 (SD_JOURNAL_SYSTEM) misses the
+            # node's inbound connection logs in user-*.journal.
+            backend = "systemd[journalflags=1]";
             port = nixos.config.cardano-parts.perNode.meta.cardanoNodePort;
+            protocol = "tcp";
             bantime = 3600;
+            "bantime.increment" = false;
           };
         in {
           # Sustained inbound reconnects: 300 accepts in ten minutes.
