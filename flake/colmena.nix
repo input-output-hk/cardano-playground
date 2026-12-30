@@ -699,6 +699,32 @@ in
         }
       ];
 
+      # Start one hour of Preview load manually after checking the Leios
+      # committee at rollover. Keep it independent of Musashi's schedule.
+      previewFirehose = {
+        imports = [nixosModules.cardano-tx-firehose nixosModules.profile-leios-tx-firehose];
+        services.cardano-tx-firehose = {
+          tps = 10;
+          maxRuntimeSeconds = mkForce 3660; # Backstop if the stop timer fails.
+        };
+        systemd = {
+          timers = {
+            cardano-tx-firehose.enable = false;
+            # Start the stop timer with each manual run, including after an early stop.
+            cardano-tx-firehose-stop = mkForce {
+              wantedBy = ["cardano-tx-firehose.service"];
+              partOf = ["cardano-tx-firehose.service"];
+              timerConfig = {
+                OnActiveSec = "1h";
+                AccuracySec = "1s";
+              };
+            };
+          };
+          services.cardano-tx-firehose.serviceConfig.Restart = mkForce "no";
+        };
+        sops.secrets.tx-firehose-fund-key.restartUnits = mkForce [];
+      };
+
       leiosFilesNginx.imports = [
         nixosModules.leios-files-nginx
         ({config, ...}: let
@@ -1658,7 +1684,7 @@ in
       };
 
       # Lsm and in-mem pre-release backend testing
-      preview1-test-a-1 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode noBPerf dmqPreviewRelay];};
+      preview1-test-a-1 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode noBPerf dmqPreviewRelay previewFirehose];};
       preview1-test-a-2 = {imports = [eu-central-1 m8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs inhibitNode noBPerf logGc submit-api dmqPreviewRelay];};
       preview1-test-a-3 = {imports = [eu-central-1 c8id-xlarge (ebs 150) (nodeRamPct 70) (group "preview1") node-pre ccfg previewZfs previewLsm inhibitNode submit-api noBPerf];};
 
