@@ -133,7 +133,7 @@ def --env respect-pins []: nothing -> list<string> {
 # and the node rejects it. Probe with `complete`; a plain `try` around
 # `o+e>| ignore` swallows the non-zero exit and reports success.
 def era-group [tip_era: string]: nothing -> string {
-  let era = $tip_era | str downcase
+  let era = $tip_era | str lowercase
   if (^cardano-cli $era --help | complete | get exit_code) != 0 {
     error make --unspanned {
       msg: $"cardano-cli has no '($era)' era command group, but the node is in the ($tip_era) era. Pin a cardano-cli that knows it, e.g. with scripts/playground/leios-pin.sh or node-local-pin.sh."
@@ -169,7 +169,7 @@ def confirm-and-submit [tx_file: string, net_args: list<string>, --era: string] 
   print (^cardano-cli debug transaction view --tx-file $tx_file --output-json)
   print ""
   let response = (input "  Submit this transaction? [y/N] ")
-  if ($response | str downcase | str trim) != "y" {
+  if ($response | str lowercase | str trim) != "y" {
     print $"(ansi yellow)Transaction cancelled.(ansi reset)"
     return null
   }

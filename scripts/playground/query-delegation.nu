@@ -479,7 +479,7 @@ def main [
   print ""
   let tip = (check-node-synced $env_name $net)
   # The CLI latest alias can still be Conway on a Dijkstra-capable build.
-  let era = $tip.era | str downcase
+  let era = $tip.era | str lowercase
   let current_epoch = ($tip.epoch)
   print $"  Era: ($era)  Epoch: ($current_epoch)  Slot: ($tip.slot)  Sync: ($tip.syncProgress)%"
   print ""

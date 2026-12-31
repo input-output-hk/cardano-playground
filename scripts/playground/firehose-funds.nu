@@ -103,7 +103,7 @@ def --env respect-pins []: nothing -> list<string> {
 # `latest` is an alias for the newest stable era, so it silently builds a
 # Conway tx against a Dijkstra node and the node rejects it.
 def era-group [tip_era: string]: nothing -> string {
-  let era = $tip_era | str downcase
+  let era = $tip_era | str lowercase
   if (^cardano-cli $era --help | complete | get exit_code) != 0 {
     error make --unspanned {
       msg: $"cardano-cli has no '($era)' era command group, but the node is in the ($tip_era) era. Pin a cardano-cli that knows it, e.g. with scripts/playground/leios-pin.sh or node-local-pin.sh."
@@ -225,7 +225,7 @@ def submit-or-report [
   print --stderr "\n  Transaction view:"
   print --stderr (^cardano-cli debug transaction view --tx-file $tx_file --output-json)
   let response = (input "\n  Submit this transaction? [y/N] ")
-  if ($response | str downcase | str trim) != "y" {
+  if ($response | str lowercase | str trim) != "y" {
     print $"(ansi yellow)Transaction cancelled.(ansi reset)"
     rm --force $tx_file
     return

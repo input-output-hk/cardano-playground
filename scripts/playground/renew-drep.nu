@@ -26,7 +26,7 @@ def check-key-pair [cli: string, keys: record] {
   ^$cli key verification-key --signing-key-file $keys.skey --verification-key-file $derived
   let expected = open --raw $keys.vkey | from json
   let actual = open --raw $derived | from json
-  if $expected.type != $actual.type or ($expected.cborHex | str downcase) != ($actual.cborHex | str downcase) {
+  if $expected.type != $actual.type or ($expected.cborHex | str lowercase) != ($actual.cborHex | str lowercase) {
     fail $"($keys.label) signing/verification key mismatch (or different extended-key representation)."
   }
 }
@@ -74,7 +74,7 @@ def main [
   let net = if $environment == 'mainnet' { [--mainnet] } else { [--testnet-magic, $magic] }
   let tip = ^$cli latest query tip ...$net | from json
   if ($tip.syncProgress | into float) < 100 { fail "Wait for the node to reach 100% sync." }
-  let era = $tip.era | str downcase
+  let era = $tip.era | str lowercase
   let prepared = date now | date to-timezone UTC
   mut window = $valid_for
   mut expires = ''

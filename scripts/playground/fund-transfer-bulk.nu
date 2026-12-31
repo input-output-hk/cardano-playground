@@ -191,7 +191,7 @@ def confirm-and-submit [tx_file: string, net_args: list<string>] {
   print (^cardano-cli debug transaction view --tx-file $tx_file --output-json)
   print ""
   let response = (input "  Submit this transaction? [y/N] ")
-  if ($response | str downcase | str trim) != "y" {
+  if ($response | str lowercase | str trim) != "y" {
     print $"(ansi yellow)Transaction cancelled.(ansi reset)"
     return null
   }
