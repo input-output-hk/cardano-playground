@@ -52,11 +52,9 @@ def sops-config [file: string] {
   }
   loop {
     if ($"($dir)/.sops.yaml" | path exists) { return $"($dir)/.sops.yaml" }
-    let parent = ($dir | path dirname)
+    let parent = $dir | path dirname
     if $parent == $dir {
-      error make --unspanned {
-        msg: $"No .sops.yaml found above ($file)"
-      }
+      error make --unspanned {msg: $"No .sops.yaml found above ($file)"}
     }
     $dir = $parent
   }
@@ -67,8 +65,8 @@ def sops-decrypt [file: string] {
 }
 # ─── Display helpers ──────────────────────────────────────────────────────────
 def comma-sep [n: int] {
-  let chars = ($n | into string | split chars)
-  let len = ($chars | length)
+  let chars = $n | into string | split chars
+  let len = $chars | length
   if $len <= 3 { return ($chars | str join) }
   mut result = ""
   for i in 0..<$len {
@@ -83,7 +81,7 @@ def comma-sep [n: int] {
 def lovelace-to-ada [lovelace: int] {
   let whole = ($lovelace // 1_000_000)
   let frac = ($lovelace mod 1_000_000)
-  let frac_padded = ($frac | into string | fill --width 6 --character '0' --alignment right)
+  let frac_padded = $frac | into string | fill --width 6 --character '0' --alignment right
   $"(comma-sep $whole).($frac_padded) ADA"
 }
 # Parse and validate a lovelace amount string
@@ -91,23 +89,21 @@ def parse-lovelace [amount: string] {
   let lovelace = try {
     $amount | into int
   } catch {
-    error make --unspanned {
-      msg: $"Invalid lovelace amount: '($amount)' — must be a whole number"
-    }
+    error make --unspanned {msg: $"Invalid lovelace amount: '($amount)' — must be a whole number"}
   }
   if $lovelace <= 0 {
-    error make --unspanned {
-      msg: $"Amount must be positive, got: ($amount) lovelace"
-    }
+    error make --unspanned {msg: $"Amount must be positive, got: ($amount) lovelace"}
   }
   $lovelace
 }
 # ─── Network helpers ──────────────────────────────────────────────────────────
-def expected-magic [environment: string] { match $environment {
-  "preview" => "2"
-  "preprod" => "1"
-  _ => null
-} }
+def expected-magic [environment: string] {
+  match $environment {
+    preview => "2"
+    preprod => "1"
+    _ => null
+  }
+}
 def check-network [environment: string] {
   let expected = (expected-magic $environment)
   if $expected == null { return }
@@ -120,13 +116,10 @@ def check-network [environment: string] {
   }
 }
 def net-args [] {
-  if ("TESTNET_MAGIC" not-in $env) {
+  if "TESTNET_MAGIC" not-in $env {
     error make --unspanned {msg: "TESTNET_MAGIC is not set. Are you inside the playground devShell?"}
   }
-  [
-    "--testnet-magic"
-    $env.TESTNET_MAGIC
-  ]
+  ["--testnet-magic" $env.TESTNET_MAGIC]
 }
 # ─── Transfer parsing ────────────────────────────────────────────────────────
 # Parse a transfers file: one "address lovelace" per line.
@@ -134,46 +127,46 @@ def net-args [] {
 # Separator: whitespace or comma.
 def parse-transfers-file [path: string] {
   if not ($path | path exists) {
-    error make --unspanned {
-      msg: $"Transfers file not found: ($path)"
-    }
+    error make --unspanned {msg: $"Transfers file not found: ($path)"}
   }
-  let lines = (open --raw $path | lines)
+  let lines = open --raw $path | lines
   mut transfers = []
   for line in $lines {
-    let trimmed = ($line | str trim)
+    let trimmed = $line | str trim
     if ($trimmed | is-empty) or ($trimmed | str starts-with '#') { continue }
     # Split on comma, whitespace, or comma+whitespace
-    let parts = ($trimmed | split row --regex '[,\s]+')
+    let parts = $trimmed | split row --regex '[,\s]+'
     if ($parts | length) != 2 {
       error make --unspanned {
         msg: $"Bad line in ($path): '($trimmed)'\n  Expected: <address> <lovelace>"
       }
     }
-    let address = ($parts | get 0)
-    let lovelace = (parse-lovelace ($parts | get 1))
+    let address = $parts | get 0
+    let lovelace = parse-lovelace ($parts | get 1)
     $transfers = ($transfers | append { address: $address, lovelace: $lovelace })
   }
   if ($transfers | is-empty) {
-    error make --unspanned {
-      msg: $"No transfers found in ($path)"
-    }
+    error make --unspanned {msg: $"No transfers found in ($path)"}
   }
   $transfers
 }
 # Parse inline rest-args: alternating address amount pairs
 def parse-transfers-pairs [pairs: list<string>] {
   if ($pairs | is-empty) {
-    error make --unspanned {msg: "No transfer pairs provided. Supply address/amount pairs or use --file."}
+    error make --unspanned {
+      msg: "No transfer pairs provided. Supply address/amount pairs or use --file."
+    }
   }
   if (($pairs | length) mod 2) != 0 {
-    error make --unspanned {msg: "Inline pairs must alternate: <address> <amount> <address> <amount> ..."}
+    error make --unspanned {
+      msg: "Inline pairs must alternate: <address> <amount> <address> <amount> ..."
+    }
   }
-  let count = (($pairs | length) / 2 | into int)
+  let count = ($pairs | length) / 2 | into int
   mut transfers = []
   for i in 0..<$count {
-    let address = ($pairs | get ($i * 2))
-    let lovelace = (parse-lovelace ($pairs | get ($i * 2 + 1)))
+    let address = $pairs | get ($i * 2)
+    let lovelace = parse-lovelace ($pairs | get ($i * 2 + 1))
     $transfers = ($transfers | append { address: $address, lovelace: $lovelace })
   }
   $transfers
@@ -182,7 +175,10 @@ def parse-transfers-pairs [pairs: list<string>] {
 def wait-for-tx [txid: string, net_args: list<string>] {
   print $"  Waiting for tx ($txid) to leave mempool..."
   loop {
-    let result = (^cardano-cli latest query tx-mempool tx-exists $txid ...$net_args | from json)
+    let result = (
+      ^cardano-cli latest query tx-mempool tx-exists $txid ...$net_args
+      | from json
+    )
     if not ($result | get exists) {
       print "  Transaction confirmed on-chain."
       break
@@ -214,9 +210,7 @@ def main [
   check-network $environment
   let skey_file = $"($key_path).skey"
   if not ($skey_file | path exists) {
-    error make --unspanned {
-      msg: $"Signing key not found: ($skey_file)"
-    }
+    error make --unspanned {msg: $"Signing key not found: ($skey_file)"}
   }
   # Parse transfers early so we fail fast on bad input
   let transfers = if $file != null {
@@ -233,10 +227,12 @@ def main [
   let tip_json = try {
     ^cardano-cli latest query tip ...$net | from json
   } catch {
-    error make --unspanned {msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"}
+    error make --unspanned {
+      msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"
+    }
   }
   print ($tip_json | to json --indent 2)
-  let sync_pct = ($tip_json | get syncProgress | into float)
+  let sync_pct = $tip_json | get syncProgress | into float
   if $sync_pct < 100.0 {
     error make --unspanned {
       msg: $"Node is only ($sync_pct)% synced. Wait for it to reach 100% before transferring funds."
@@ -251,25 +247,32 @@ def main [
   let f_addr = (^mktemp --suffix .addr | str trim)
   $skey_content | save --force $f_skey
   ^cardano-cli latest key verification-key --signing-key-file $f_skey --verification-key-file $f_vkey_raw
-  let vkey_json = (open --raw $f_vkey_raw | from json)
+  let vkey_json = open --raw $f_vkey_raw | from json
   if ($vkey_json.type | str contains "Extended") {
     ^cardano-cli latest key non-extended-key --extended-verification-key-file $f_vkey_raw --verification-key-file $f_vkey
   } else {
     cp $f_vkey_raw $f_vkey
   }
   ^cardano-cli latest address build --payment-verification-key-file $f_vkey ...$net --out-file $f_addr
-  let address = (open --raw $f_addr | str trim)
+  let address = open --raw $f_addr | str trim
   rm --force $f_vkey_raw $f_vkey $f_addr
   print $"  Address: ($address)"
   # Query source UTxOs (lovelace-only inputs only)
   print $"\nQuerying source UTxOs..."
-  let all_data = (^cardano-cli latest query utxo --address $address --output-json ...$net | from json)
+  let all_data = (
+    ^cardano-cli latest query utxo --address $address --output-json ...$net
+    | from json
+  )
   let all_utxos = if ($all_data | is-empty) { [] } else {
     $all_data | transpose key value
   }
-  let lovelace_utxos = ($all_utxos | where { |row| ($row.value.value | columns | length) == 1 } | each { |row| { txin: $row.key, lovelace: $row.value.value.lovelace } })
+  let lovelace_utxos = (
+    $all_utxos
+    | where {|row| ($row.value.value | columns | length) == 1 }
+    | each {|row| { txin: $row.key, lovelace: $row.value.value.lovelace } }
+  )
   let available = if ($lovelace_utxos | is-empty) { 0 } else {
-    $lovelace_utxos | each { |u| $u.lovelace } | math sum
+    $lovelace_utxos | each {|u| $u.lovelace } | math sum
   }
   let token_count = ($all_utxos | length) - ($lovelace_utxos | length)
   print $"  Available balance: (lovelace-to-ada $available)  \(($lovelace_utxos | length) lovelace-only UTxOs\)"
@@ -277,8 +280,8 @@ def main [
     print $"  Native token UTxOs: ($token_count) \(untouched\)"
   }
   # Display transfer plan
-  let total_lovelace = ($transfers | each { |t| $t.lovelace } | math sum)
-  let recipient_count = ($transfers | length)
+  let total_lovelace = $transfers | each {|t| $t.lovelace } | math sum
+  let recipient_count = $transfers | length
   let rows = ($transfers | each { |t|
         {
             "Address": $t.address
@@ -304,14 +307,18 @@ def main [
   let f_tx_body = (^mktemp --suffix .txbody | str trim)
   let f_tx_signed = (^mktemp --suffix .tx | str trim)
   mut build_args: list<string> = []
-  for utxo in $lovelace_utxos { $build_args = ($build_args | append [
+  for utxo in $lovelace_utxos {
+    $build_args = ($build_args | append [
     "--tx-in"
     $utxo.txin
-  ]) }
-  for transfer in $transfers { $build_args = ($build_args | append [
+  ])
+  }
+  for transfer in $transfers {
+    $build_args = ($build_args | append [
     "--tx-out"
     $"($transfer.address)+($transfer.lovelace)"
-  ]) }
+  ])
+  }
   $build_args = ($build_args | append [
     "--change-address"
     $address

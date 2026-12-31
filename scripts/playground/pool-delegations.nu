@@ -55,15 +55,13 @@ def check-env-dir [environment: string] {
   } else {
     $"Check the environment name for typos. Existing environments:\n    ($existing | str join ', ')"
   }
-  error make --unspanned {
-    msg: $"Environment directory not found: (env-dir $environment)\n  ($hint)"
-  }
+  error make --unspanned {msg: $"Environment directory not found: (env-dir $environment)\n  ($hint)"}
 }
 # Count existing numbered account directories under the secrets tree
 def count-accounts [environment: string] {
   let root = (secrets-root $environment)
   if not ($root | path exists) { return 0 }
-  ls $root | where type == dir | where { |d| ($d.name | path basename) =~ '^\d+$' } | length
+  ls $root | where type == dir | where {|d| ($d.name | path basename) =~ '^\d+$' } | length
 }
 # Verify that an account index has been generated (address files exist on disk)
 def check-account-exists [environment: string, index: int] {
@@ -83,10 +81,12 @@ def check-account-exists [environment: string, index: int] {
 def resolve-env [environment?: string] {
   if $environment != null {
     $environment
-  } else if ("ENV" in $env) {
+  } else if "ENV" in $env {
     $env.ENV
   } else {
-    error make --unspanned {msg: "Provide an <environment> argument (e.g. \"preview\") or set the ENV environment variable"}
+    error make --unspanned {
+      msg: "Provide an <environment> argument (e.g. \"preview\") or set the ENV environment variable"
+    }
   }
 }
 # Read and validate the mnemonic for the given environment
@@ -112,11 +112,9 @@ def sops-config [file: string] {
   }
   loop {
     if ($"($dir)/.sops.yaml" | path exists) { return $"($dir)/.sops.yaml" }
-    let parent = ($dir | path dirname)
+    let parent = $dir | path dirname
     if $parent == $dir {
-      error make --unspanned {
-        msg: $"No .sops.yaml found above ($file)"
-      }
+      error make --unspanned {msg: $"No .sops.yaml found above ($file)"}
     }
     $dir = $parent
   }
@@ -133,20 +131,20 @@ def sops-encrypt [content: string, file: string] {
   let config = (sops-config $file)
   $content | save --force $file
   try {
-    let encrypted = (^sops --config $config --input-type binary --output-type binary --encrypt $file)
+    let encrypted = (
+      ^sops --config $config --input-type binary --output-type binary --encrypt $file
+    )
     $encrypted | save --force $file
   } catch {
     rm --force $file
-    error make --unspanned {
-      msg: $"Failed to sops-encrypt ($file). Check .sops.yaml creation rules."
-    }
+    error make --unspanned {msg: $"Failed to sops-encrypt ($file). Check .sops.yaml creation rules."}
   }
 }
 # ─── Display helpers ──────────────────────────────────────────────────────────
 # Insert commas every 3 digits from the right (e.g. 10000000 -> "10,000,000")
 def comma-sep [n: int] {
-  let chars = ($n | into string | split chars)
-  let len = ($chars | length)
+  let chars = $n | into string | split chars
+  let len = $chars | length
   if $len <= 3 { return ($chars | str join) }
   mut result = ""
   for i in 0..<$len {
@@ -161,7 +159,7 @@ def comma-sep [n: int] {
 def lovelace-to-ada [lovelace: int] {
   let whole = ($lovelace // 1_000_000)
   let frac = ($lovelace mod 1_000_000)
-  let frac_padded = ($frac | into string | fill --width 6 --character '0' --alignment right)
+  let frac_padded = $frac | into string | fill --width 6 --character '0' --alignment right
   $"(comma-sep $whole).($frac_padded) ADA"
 }
 def trunc-addr [addr: string, len: int = 28] {
@@ -171,34 +169,42 @@ def trunc-addr [addr: string, len: int = 28] {
 }
 # Format a single relay entry from pool-state JSON
 def format-relay [relay: record] {
-  if ("single host address" in ($relay | columns)) {
-    let addr = ($relay | get "single host address")
-    let host = ($addr | get -o IPv4 | default ($addr | get -o IPv6 | default "?"))
-    let port = ($addr | get -o port | default "?")
+  if "single host address" in ($relay | columns) {
+    let addr = $relay | get "single host address"
+    let host = $addr | get -o IPv4 | default ($addr | get -o IPv6 | default "?")
+    let port = $addr | get -o port | default "?"
     $"($host):($port)"
-  } else if ("single host name" in ($relay | columns)) {
-    let r = ($relay | get "single host name")
-    let host = ($r | get -o dnsName | default ($r | get -o hostname | default "?"))
-    let port = ($r | get -o port | default "?")
+  } else if "single host name" in ($relay | columns) {
+    let r = $relay | get "single host name"
+    let host = $r | get -o dnsName | default ($r | get -o hostname | default "?")
+    let port = $r | get -o port | default "?"
     $"($host):($port)"
   } else {
-    ($relay | columns | first | default "unknown relay")
+    (
+      $relay
+      | columns
+      | first
+      | default "unknown relay"
+    )
   }
 }
 # Query dbsync via ssh for each pool's last forged block.
 # SCPs the SQL to the remote host to avoid quoting issues across shell layers.
 # Returns a list of {pool_id, time, slot, block} records.
 def query-last-forged [pool_ids: list<string>, dbsync_host: string] {
-  let id_list = ($pool_ids | each { |id| $"'($id)'" } | str join ', ')
+  let id_list = $pool_ids | each {|id| $"'($id)'" } | str join ', '
   let sql = $"SELECT DISTINCT ON \(ph.view\) ph.view AS pool_id, b.time::text AS last_time, b.slot_no AS last_slot, b.block_no AS last_block FROM block b JOIN slot_leader sl ON b.slot_leader_id = sl.id JOIN pool_hash ph ON sl.pool_hash_id = ph.id WHERE ph.view IN \(($id_list)\) ORDER BY ph.view, b.block_no DESC"
   let tmp = (^mktemp --suffix .sql | str trim)
   $sql | save --force $tmp
   ^just scp $tmp $"($dbsync_host):/tmp/pool-last-forged.sql"
   rm --force $tmp
-  let raw = (^just ssh $dbsync_host "'psql -P pager=off -t -A -X -F , -U cexplorer cexplorer < /tmp/pool-last-forged.sql'" | str trim)
+  let raw = (
+    ^just ssh $dbsync_host "'psql -P pager=off -t -A -X -F , -U cexplorer cexplorer < /tmp/pool-last-forged.sql'"
+    | str trim
+  )
   if ($raw | is-empty) { return [] }
-  $raw | lines | where { |l| ($l | str trim) != "" } | each { |line|
-        let parts = ($line | split column ',' pool_id time slot block | first)
+  $raw | lines | where {|l| ($l | str trim) != "" } | each { |line|
+        let parts = $line | split column ',' pool_id time slot block | first
         {
             pool_id: ($parts.pool_id | str trim)
             time: ($parts.time | str trim)
@@ -223,7 +229,7 @@ def format-pool-cell [pool_id: string, info: record, last_forged?: record] {
   }
   # Relays
   if not ($info.relays | is-empty) {
-    let relay_strs = ($info.relays | each { |r| format-relay $r })
+    let relay_strs = $info.relays | each {|r| format-relay $r }
     $lines = ($lines | append ($relay_strs | str join ', '))
   }
   # On-chain parameters
@@ -237,17 +243,22 @@ def format-pool-cell [pool_id: string, info: record, last_forged?: record] {
   if $info.retiring != null { $lines = ($lines | append $"Retiring: epoch ($info.retiring)") }
   # Last forged block from dbsync (when available)
   if $last_forged != null {
-    $lines = ($lines | append $"Last block: ($last_forged.block) slot ($last_forged.slot) \(($last_forged.time)\)")
+    $lines = (
+      $lines
+      | append $"Last block: ($last_forged.block) slot ($last_forged.slot) \(($last_forged.time)\)"
+    )
   }
   $lines | str join "\n"
 }
 # ─── Network helpers ──────────────────────────────────────────────────────────
 # Expected TESTNET_MAGIC for known environments
-def expected-magic [environment: string] { match $environment {
-  "preview" => "2"
-  "preprod" => "1"
-  _ => null
-} }
+def expected-magic [environment: string] {
+  match $environment {
+    preview => "2"
+    preprod => "1"
+    _ => null
+  }
+}
 # Sanity-check that TESTNET_MAGIC and CARDANO_NODE_NETWORK_ID match the environment
 def check-network [environment: string] {
   let expected = (expected-magic $environment)
@@ -262,13 +273,10 @@ def check-network [environment: string] {
 }
 # Always testnet -- reads TESTNET_MAGIC from the devShell environment.
 def net-args [] {
-  if ("TESTNET_MAGIC" not-in $env) {
+  if "TESTNET_MAGIC" not-in $env {
     error make --unspanned {msg: "TESTNET_MAGIC is not set. Are you inside the playground devShell?"}
   }
-  [
-    "--testnet-magic"
-    $env.TESTNET_MAGIC
-  ]
+  ["--testnet-magic" $env.TESTNET_MAGIC]
 }
 # Verify node is reachable and fully synced
 def check-node-synced [environment: string, net_args: list<string>] {
@@ -276,10 +284,12 @@ def check-node-synced [environment: string, net_args: list<string>] {
   let tip_json = try {
     ^cardano-cli latest query tip ...$net_args | from json
   } catch {
-    error make --unspanned {msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"}
+    error make --unspanned {
+      msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"
+    }
   }
   print ($tip_json | to json --indent 2)
-  let sync_pct = ($tip_json | get syncProgress | into float)
+  let sync_pct = $tip_json | get syncProgress | into float
   if $sync_pct < 100.0 {
     error make --unspanned {
       msg: $"Node is only ($sync_pct)% synced. Wait for it to reach 100% before proceeding."
@@ -296,13 +306,13 @@ def account-skey [root_skey: string] {
 }
 # Derive all keys and addresses for account index i (always testnet)
 def derive-account [account_skey: string, index: int] {
-  let pay_xsk = ($account_skey | ^cardano-address key child $"0/($index)" | str trim)
-  let stake_xsk = ($account_skey | ^cardano-address key child $"2/($index)" | str trim)
-  let pay_vext = ($pay_xsk | ^cardano-address key public --with-chain-code | str trim)
-  let stake_vext = ($stake_xsk | ^cardano-address key public --with-chain-code | str trim)
-  let pay_addr = ($pay_vext | ^cardano-address address payment --network-tag testnet | str trim)
-  let stake_addr = ($stake_vext | ^cardano-address address stake --network-tag testnet | str trim)
-  let deleg_addr = ($pay_addr | ^cardano-address address delegation $stake_vext | str trim)
+  let pay_xsk = $account_skey | ^cardano-address key child $"0/($index)" | str trim
+  let stake_xsk = $account_skey | ^cardano-address key child $"2/($index)" | str trim
+  let pay_vext = $pay_xsk | ^cardano-address key public --with-chain-code | str trim
+  let stake_vext = $stake_xsk | ^cardano-address key public --with-chain-code | str trim
+  let pay_addr = $pay_vext | ^cardano-address address payment --network-tag testnet | str trim
+  let stake_addr = $stake_vext | ^cardano-address address stake --network-tag testnet | str trim
+  let deleg_addr = $pay_addr | ^cardano-address address delegation $stake_vext | str trim
   {
     index: $index
     pay_xsk: $pay_xsk
@@ -323,13 +333,11 @@ def to-cli-skey [xsk: string, key_type: string] {
   $xsk | save --force $f_in
   let args = [
     $"--($key_type)"
-    "--signing-key-file"
-    $f_in
-    "--out-file"
-    $f_out
+    "--signing-key-file" $f_in
+    "--out-file" $f_out
   ]
   ^cardano-cli latest key convert-cardano-address-key ...$args
-  let result = (open --raw $f_out | str trim)
+  let result = open --raw $f_out | str trim
   rm --force $f_in $f_out
   $result
 }
@@ -341,21 +349,24 @@ def to-cli-vkey [skey_json: string] {
   $skey_json | save --force $f_skey
   ^cardano-cli latest key verification-key --signing-key-file $f_skey --verification-key-file $f_vkey_ext
   ^cardano-cli latest key non-extended-key --extended-verification-key-file $f_vkey_ext --verification-key-file $f_vkey
-  let result = (open --raw $f_vkey | str trim)
+  let result = open --raw $f_vkey | str trim
   rm --force $f_skey $f_vkey_ext $f_vkey
   $result
 }
 # ─── Chain queries ────────────────────────────────────────────────────────────
 # Returns {registered, delegation, rewards}
 def query-stake-info [stake_addr: string, net_args: list<string>] {
-  let data = (^cardano-cli latest query stake-address-info --address $stake_addr ...$net_args | from json)
+  let data = (
+    ^cardano-cli latest query stake-address-info --address $stake_addr ...$net_args
+    | from json
+  )
   if ($data | is-empty) {
     {registered: false, delegation: null, rewards: 0}
   } else {
-    let info = ($data | first)
+    let info = $data | first
     # Conway era: stakeDelegation is a record with stakePoolBech32/stakePoolHex
     # Older eras: delegation is a plain pool ID string
-    let sd = ($info | get -o stakeDelegation)
+    let sd = $info | get -o stakeDelegation
     let pool = if $sd != null and ($sd | describe | str starts-with 'record') {
       $sd | get -o stakePoolBech32
     } else if $sd != null {
@@ -372,45 +383,55 @@ def query-stake-info [stake_addr: string, net_args: list<string>] {
 }
 # Returns total lovelace balance at address (all UTxOs summed)
 def query-balance [address: string, net_args: list<string>] {
-  let data = (^cardano-cli latest query utxo --address $address --output-json ...$net_args | from json)
+  let data = (
+    ^cardano-cli latest query utxo --address $address --output-json ...$net_args
+    | from json
+  )
   if ($data | is-empty) { return 0 }
-  $data | transpose key value | each { |row| $row.value.value.lovelace? | default 0 } | math sum
+  $data | transpose key value | each {|row| $row.value.value.lovelace? | default 0 } | math sum
 }
 # Returns the largest lovelace-only UTxO as {txin, lovelace}
 def largest-lovelace-utxo [address: string, net_args: list<string>] {
-  let data = (^cardano-cli latest query utxo --address $address --output-json ...$net_args | from json)
+  let data = (
+    ^cardano-cli latest query utxo --address $address --output-json ...$net_args
+    | from json
+  )
   let utxos = (
-    $data | transpose key value | where { |row| ($row.value.value | columns | length) == 1 } | each { |row| { txin: $row.key, lovelace: $row.value.value.lovelace } } | sort-by lovelace --reverse
+    $data | transpose key value | where {|row| ($row.value.value | columns | length) == 1 } | each {|row| { txin: $row.key, lovelace: $row.value.value.lovelace } } | sort-by lovelace --reverse
   )
   if ($utxos | is-empty) {
-    error make --unspanned {
-      msg: $"No lovelace-only UTxO found at ($address)"
-    }
+    error make --unspanned {msg: $"No lovelace-only UTxO found at ($address)"}
   }
   $utxos | first
 }
 # Returns all UTxO txins at an address as a list of strings
 def all-utxo-txins [address: string, net_args: list<string>] {
-  let data = (^cardano-cli latest query utxo --address $address --output-json ...$net_args | from json)
+  let data = (
+    ^cardano-cli latest query utxo --address $address --output-json ...$net_args
+    | from json
+  )
   if ($data | is-empty) { return [] }
-  $data | transpose key value | each { |row| $row.key }
+  $data | transpose key value | each {|row| $row.key }
 }
 # Query on-chain pool parameters and fetch off-chain metadata.
 # Returns a record with relays, margin, cost, pledge, ticker, name, etc., or null.
 def query-pool-info [pool_id: string, net_args: list<string>] {
-  let state = (^cardano-cli latest query pool-state --stake-pool-id $pool_id ...$net_args | from json)
-  let entries = ($state | transpose k v)
+  let state = (
+    ^cardano-cli latest query pool-state --stake-pool-id $pool_id ...$net_args
+    | from json
+  )
+  let entries = $state | transpose k v
   if ($entries | is-empty) { return null }
-  let pstate = ($entries | first | get v)
-  let params = ($pstate | get -o poolParams)
+  let pstate = $entries | first | get v
+  let params = $pstate | get -o poolParams
   if $params == null { return null }
   # Support both sps-prefixed (newer cardano-cli) and unprefixed field names
-  let relays = ($params | get -o spsRelays | default ($params | get -o relays | default []))
-  let margin_raw = ($params | get -o spsMargin | default ($params | get -o margin))
+  let relays = $params | get -o spsRelays | default ($params | get -o relays | default [])
+  let margin_raw = $params | get -o spsMargin | default ($params | get -o margin)
   let margin = if $margin_raw != null {
     if ($margin_raw | describe | str starts-with 'record') {
-      let num = ($margin_raw | get -o numerator | default 0)
-      let den = ($margin_raw | get -o denominator | default 1)
+      let num = $margin_raw | get -o numerator | default 0
+      let den = $margin_raw | get -o denominator | default 1
       if $den != 0 {
         (($num | into float) / $den * 100) | math round --precision 2
       } else { null }
@@ -418,9 +439,9 @@ def query-pool-info [pool_id: string, net_args: list<string>] {
       (($margin_raw | into float) * 100) | math round --precision 2
     }
   } else { null }
-  let cost = ($params | get -o spsCost | default ($params | get -o cost))
-  let pledge = ($params | get -o spsPledge | default ($params | get -o pledge))
-  let meta_section = ($params | get -o spsMetadata | default ($params | get -o metadata))
+  let cost = $params | get -o spsCost | default ($params | get -o cost)
+  let pledge = $params | get -o spsPledge | default ($params | get -o pledge)
+  let meta_section = $params | get -o spsMetadata | default ($params | get -o metadata)
   let meta_url = if $meta_section != null {
     $meta_section | get -o url
   } else { null }
@@ -429,7 +450,7 @@ def query-pool-info [pool_id: string, net_args: list<string>] {
       ^curl -fkLs $meta_url | from json
     } catch { null }
   } else { null }
-  let retiring_raw = ($pstate | get -o retiring)
+  let retiring_raw = $pstate | get -o retiring
   let retiring = if $retiring_raw != null {
     if ($retiring_raw | describe | str starts-with 'record') {
       $retiring_raw | get -o epoch
@@ -459,7 +480,10 @@ def query-pool-info [pool_id: string, net_args: list<string>] {
 def wait-for-tx [txid: string, net_args: list<string>] {
   print $"  Waiting for tx ($txid) to leave mempool..."
   loop {
-    let result = (^cardano-cli latest query tx-mempool tx-exists $txid ...$net_args | from json)
+    let result = (
+      ^cardano-cli latest query tx-mempool tx-exists $txid ...$net_args
+      | from json
+    )
     if not ($result | get exists) {
       print "  Transaction confirmed on-chain."
       break
@@ -507,7 +531,7 @@ def tx-delegate [
   $stake_skey_json | save --force $f_stake_skey
   $stake_vkey_json | save --force $f_stake_vkey
   let pparams = (^cardano-cli latest query protocol-parameters ...$net_args | from json)
-  let deposit = ($pparams | get stakeAddressDeposit)
+  let deposit = $pparams | get stakeAddressDeposit
   let utxo = (largest-lovelace-utxo $acct.delegation_address $net_args)
   mut cert_args: list<string> = []
   if not $registered {
@@ -551,25 +575,19 @@ def tx-dedelegate [acct: record, net_args: list<string>, skip_confirmation: bool
   $stake_skey_json | save --force $f_stake_skey
   $stake_vkey_json | save --force $f_stake_vkey
   let pparams = (^cardano-cli latest query protocol-parameters ...$net_args | from json)
-  let deposit = ($pparams | get stakeAddressDeposit)
+  let deposit = $pparams | get stakeAddressDeposit
   let stake_info = (query-stake-info $acct.stake_address $net_args)
   let utxo = (largest-lovelace-utxo $acct.delegation_address $net_args)
   # Deregister (refunds deposit) then re-register (pays deposit) = net zero
   ^cardano-cli latest stake-address deregistration-certificate --stake-verification-key-file $f_stake_vkey --key-reg-deposit-amt ($deposit | into string) --out-file $f_dereg_cert
   ^cardano-cli latest stake-address registration-certificate --stake-verification-key-file $f_stake_vkey --key-reg-deposit-amt ($deposit | into string) --out-file $f_reg_cert
   mut tx_args: list<string> = [
-    "--tx-in"
-    $utxo.txin
-    "--change-address"
-    $acct.delegation_address
-    "--certificate-file"
-    $f_dereg_cert
-    "--certificate-file"
-    $f_reg_cert
-    "--witness-override"
-    "2"
-    "--out-file"
-    $f_tx_body
+    "--tx-in" $utxo.txin
+    "--change-address" $acct.delegation_address
+    "--certificate-file" $f_dereg_cert
+    "--certificate-file" $f_reg_cert
+    "--witness-override" "2"
+    "--out-file" $f_tx_body
   ]
   if $stake_info.rewards > 0 {
     $tx_args = ($tx_args | append [
@@ -600,21 +618,16 @@ def tx-deregister [acct: record, net_args: list<string>, skip_confirmation: bool
   $stake_skey_json | save --force $f_stake_skey
   $stake_vkey_json | save --force $f_stake_vkey
   let pparams = (^cardano-cli latest query protocol-parameters ...$net_args | from json)
-  let deposit = ($pparams | get stakeAddressDeposit)
+  let deposit = $pparams | get stakeAddressDeposit
   let stake_info = (query-stake-info $acct.stake_address $net_args)
   let utxo = (largest-lovelace-utxo $acct.delegation_address $net_args)
   ^cardano-cli latest stake-address deregistration-certificate --stake-verification-key-file $f_stake_vkey --key-reg-deposit-amt ($deposit | into string) --out-file $f_dereg_cert
   mut tx_args: list<string> = [
-    "--tx-in"
-    $utxo.txin
-    "--change-address"
-    $acct.delegation_address
-    "--certificate-file"
-    $f_dereg_cert
-    "--witness-override"
-    "2"
-    "--out-file"
-    $f_tx_body
+    "--tx-in" $utxo.txin
+    "--change-address" $acct.delegation_address
+    "--certificate-file" $f_dereg_cert
+    "--witness-override" "2"
+    "--out-file" $f_tx_body
   ]
   if $stake_info.rewards > 0 {
     $tx_args = ($tx_args | append [
@@ -750,9 +763,9 @@ def do-status [environment: string, num_accounts: int, dbsync_host?: string] {
   print $"  Queried ($num_accounts) account\(s)                "
   # Fetch info for each unique delegated pool (one query per pool)
   let pool_ids = (
-    $acct_data | where { |d| $d.si.delegation != null } | each { |d| $d.si.delegation } | uniq
+    $acct_data | where {|d| $d.si.delegation != null } | each {|d| $d.si.delegation } | uniq
   )
-  let pool_count = ($pool_ids | length)
+  let pool_count = $pool_ids | length
   let pool_infos = ($pool_ids | enumerate | each { |e|
         print -n $"  Pool ($e.index + 1)/($pool_count)...\r"
         let info = (try { query-pool-info $e.item $net } catch { null })
@@ -778,8 +791,8 @@ def do-status [environment: string, num_accounts: int, dbsync_host?: string] {
   let rows = ($acct_data | each { |d|
         let pool_cell = if $d.si.delegation != null {
             let pid = $d.si.delegation
-            let matches = ($pool_infos | where pool_id == $pid)
-            let forged_match = ($forged_data | where pool_id == $pid)
+            let matches = $pool_infos | where pool_id == $pid
+            let forged_match = $forged_data | where pool_id == $pid
             let last_forged = if not ($forged_match | is-empty) { $forged_match | first } else { null }
             if not ($matches | is-empty) and ($matches | first | get info) != null {
                 format-pool-cell $pid ($matches | first | get info) $last_forged
@@ -798,20 +811,20 @@ def do-status [environment: string, num_accounts: int, dbsync_host?: string] {
         }
     })
   print ($rows | table)
-  let registered = ($acct_data | where { |d| $d.si.registered } | length)
-  let delegated_data = ($acct_data | where { |d| $d.si.delegation != null })
-  let delegated = ($delegated_data | length)
-  let total_lovelace = ($acct_data | each { |d| $d.bal } | math sum)
+  let registered = $acct_data | where {|d| $d.si.registered } | length
+  let delegated_data = $acct_data | where {|d| $d.si.delegation != null }
+  let delegated = $delegated_data | length
+  let total_lovelace = $acct_data | each {|d| $d.bal } | math sum
   # Not `math sum`, which errors on an empty list: `$delegated_data` is empty
   # whenever no account is delegated, e.g. before the first `delegate`
-  let delegated_lovelace = ($delegated_data | reduce --fold 0 { |d, acc| $acc + $d.bal })
+  let delegated_lovelace = $delegated_data | reduce --fold 0 {|d, acc| $acc + $d.bal }
   print $"  Accounts: ($num_accounts)   Registered: ($registered)   Delegated: ($delegated)   Undelegated: ($num_accounts - $delegated)"
   print $"  Total balance: (lovelace-to-ada $total_lovelace)   Delegated balance: (lovelace-to-ada $delegated_lovelace)"
   if not ($delegated_data | is-empty) {
     print "\n  Pool breakdown:"
-    $delegated_data | each { |d| $d.si.delegation } | uniq | each { |pid|
-            let count = ($delegated_data | where { |d| $d.si.delegation == $pid } | length)
-            let ticker_match = ($pool_infos | where pool_id == $pid)
+    $delegated_data | each {|d| $d.si.delegation } | uniq | each { |pid|
+            let count = $delegated_data | where {|d| $d.si.delegation == $pid } | length
+            let ticker_match = $pool_infos | where pool_id == $pid
             let ticker = if not ($ticker_match | is-empty) and ($ticker_match | first | get info) != null {
                 $ticker_match | first | get info | get -o ticker
             } else { null }
@@ -891,7 +904,7 @@ def do-dedelegate [
     return
   }
   let balance = (query-balance $acct.delegation_address $net)
-  let cur_pool = ($si.delegation | default "none")
+  let cur_pool = $si.delegation | default "none"
   print $"\n  Account #($index) on ($environment)"
   print $"  Delegation address:      ($acct.delegation_address)"
   print $"  Balance:                 (lovelace-to-ada $balance)"
@@ -927,7 +940,7 @@ def do-deregister [
     return
   }
   let balance = (query-balance $acct.delegation_address $net)
-  let cur_pool = ($si.delegation | default "none")
+  let cur_pool = $si.delegation | default "none"
   print $"\n  Account #($index) on ($environment)"
   print $"  Delegation address:      ($acct.delegation_address)"
   print $"  Balance:                 (lovelace-to-ada $balance)"
@@ -961,7 +974,13 @@ def do-defund [
   check-node-synced $environment $net
   let acct_skey = (account-skey (root-key $mnemonic))
   let acct = (derive-account $acct_skey $index)
-  let si = (try { query-stake-info $acct.stake_address $net } catch { {registered: false, delegation: null, rewards: 0} })
+  let si = (
+    try {
+      query-stake-info $acct.stake_address $net
+    } catch {
+      {registered: false, delegation: null, rewards: 0}
+    }
+  )
   let balance = (query-balance $acct.delegation_address $net)
   if $balance == 0 and $si.rewards == 0 {
     print $"(ansi yellow)Account #($index) has no funds or rewards to defund.(ansi reset)"
@@ -978,7 +997,16 @@ def do-defund [
     return
   }
   print "Building defund transaction..."
-  let txid = (tx-defund $acct $dest_address $net $si.registered $si.rewards $skip_confirmation)
+  let txid = (
+    (tx-defund
+      $acct
+      $dest_address
+      $net
+      $si.registered
+      $si.rewards
+      $skip_confirmation
+    )
+  )
   if $txid == null { return }
   print $"(ansi green)Success! TxID: ($txid)(ansi reset)"
   print $"All funds sent to ($dest_address)."
@@ -1141,7 +1169,9 @@ def main [
   let resolved_env = if $subcmd_in_env_slot {
     # env slot holds a subcommand name; fall back to $ENV for the environment
     if "ENV" not-in $env {
-      error make --unspanned {msg: "Provide an <environment> argument (e.g. \"preview\") or set the ENV environment variable"}
+      error make --unspanned {
+        msg: "Provide an <environment> argument (e.g. \"preview\") or set the ENV environment variable"
+      }
     }
     $env.ENV
   } else {
@@ -1173,7 +1203,13 @@ def main [
     }
     "delegate" => {
       if $index == null { error make --unspanned {msg: "Must provide --index (-i) for delegate"} }
-      do-delegate $resolved_env $index $pool_id $dry_run $skip_confirmation
+      (do-delegate
+        $resolved_env
+        $index
+        $pool_id
+        $dry_run
+        $skip_confirmation
+      )
     }
     "dedelegate" => {
       if $index == null { error make --unspanned {msg: "Must provide --index (-i) for dedelegate"} }
@@ -1185,7 +1221,13 @@ def main [
     }
     "defund" => {
       if $index == null { error make --unspanned {msg: "Must provide --index (-i) for defund"} }
-      do-defund $resolved_env $index $dest_address $dry_run $skip_confirmation
+      (do-defund
+        $resolved_env
+        $index
+        $dest_address
+        $dry_run
+        $skip_confirmation
+      )
     }
     _ => {
       print $"(ansi red)Unknown subcommand: ($resolved_cmd)(ansi reset)"

@@ -95,9 +95,17 @@ def run-tests [] {
   assert equal $mark.denominator 274
   assert equal $mark.share "50.0%"
   assert equal (estimate $ledger --id "").denominator 274
-  assert equal (estimate ($ledger | update stateBefore.esLState.delegationState.dstate.accounts.keyHash-a.drep null)).our_stake 20
+  assert equal (
+    estimate (
+      $ledger
+      | update stateBefore.esLState.delegationState.dstate.accounts.keyHash-a.drep null
+    )
+  ).our_stake 20
   # Our share can drop solely because another DRep gains previously abstaining stake.
-  let moved = estimate ($ledger | update stateBefore.esLState.delegationState.dstate.accounts.keyHash-c.drep drep-scriptHash-other)
+  let moved = estimate (
+    $ledger
+    | update stateBefore.esLState.delegationState.dstate.accounts.keyHash-c.drep drep-scriptHash-other
+  )
   assert equal $moved.our_stake $mark.our_stake
   assert equal $moved.denominator 1491
   assert equal $moved.share (pct 137 1491)
@@ -112,9 +120,15 @@ def run-tests [] {
   let dormant = estimate ($ledger | update stateBefore.esLState.utxoState.ppups.proposals [])
   assert equal $dormant.our_stake 113
   assert equal $dormant.expired_stake 0
-  let enacted = estimate ($ledger | upsert stateBefore.esLState.utxoState.ppups.nextRatifyState {enactedGovActions: [$proposals.0]})
+  let enacted = estimate (
+    $ledger
+    | upsert stateBefore.esLState.utxoState.ppups.nextRatifyState {enactedGovActions: [$proposals.0]}
+  )
   assert equal $enacted.expired_stake 0
-  let extended = estimate ($ledger | update stateBefore.esLState.delegationState.vstate.numDormantEpochs 1)
+  let extended = estimate (
+    $ledger
+    | update stateBefore.esLState.delegationState.vstate.numDormantEpochs 1
+  )
   assert equal $extended.expired_stake 0
   assert error { estimate $ledger --epoch 43 }
   assert error { estimate ($ledger | reject stateBefore.esLState.utxoState.stake) }

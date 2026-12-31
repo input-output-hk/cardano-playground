@@ -44,11 +44,9 @@ def sops-config [file: string] {
   }
   loop {
     if ($"($dir)/.sops.yaml" | path exists) { return $"($dir)/.sops.yaml" }
-    let parent = ($dir | path dirname)
+    let parent = $dir | path dirname
     if $parent == $dir {
-      error make --unspanned {
-        msg: $"No .sops.yaml found above ($file)"
-      }
+      error make --unspanned {msg: $"No .sops.yaml found above ($file)"}
     }
     $dir = $parent
   }
@@ -59,8 +57,8 @@ def sops-decrypt [file: string] {
 }
 # ─── Display helpers ──────────────────────────────────────────────────────────
 def comma-sep [n: int] {
-  let chars = ($n | into string | split chars)
-  let len = ($chars | length)
+  let chars = $n | into string | split chars
+  let len = $chars | length
   if $len <= 3 { return ($chars | str join) }
   mut result = ""
   for i in 0..<$len {
@@ -75,18 +73,15 @@ def comma-sep [n: int] {
 def lovelace-to-ada [lovelace: int] {
   let whole = ($lovelace // 1_000_000)
   let frac = ($lovelace mod 1_000_000)
-  let frac_padded = ($frac | into string | fill --width 6 --character '0' --alignment right)
+  let frac_padded = $frac | into string | fill --width 6 --character '0' --alignment right
   $"(comma-sep $whole).($frac_padded) ADA"
 }
 # ─── Network helpers ──────────────────────────────────────────────────────────
 def net-args [] {
-  if ("TESTNET_MAGIC" not-in $env) {
+  if "TESTNET_MAGIC" not-in $env {
     error make --unspanned {msg: "TESTNET_MAGIC is not set. Are you inside the playground devShell?"}
   }
-  [
-    "--testnet-magic"
-    $env.TESTNET_MAGIC
-  ]
+  ["--testnet-magic" $env.TESTNET_MAGIC]
 }
 # leios-pin.sh and node-local-pin.sh prepend a symlink dir to PATH, but a
 # `nix develop -c` or a direnv reload rebuilds PATH from the devShell and drops
@@ -119,7 +114,9 @@ def era-group [tip_era: string]: nothing -> string {
 def report-tooling [] {
   let cli = which cardano-cli | get --optional path.0
   if ($cli | is-empty) {
-    error make --unspanned {msg: "cardano-cli not found on PATH. Are you inside the playground devShell?"}
+    error make --unspanned {
+      msg: "cardano-cli not found on PATH. Are you inside the playground devShell?"
+    }
   }
   print $"  cardano-cli: ($cli)"
   print $"  version:     (^cardano-cli --version | lines | first | str trim)"
@@ -134,7 +131,7 @@ def derive-address [skey_file: string, --staking-key-path: string, --net-args: l
   let f_addr = (^mktemp --suffix .addr | str trim)
   (sops-decrypt $skey_file) | save --force $f_skey
   ^cardano-cli latest key verification-key --signing-key-file $f_skey --verification-key-file $f_vkey_raw
-  let vkey_json = (open --raw $f_vkey_raw | from json)
+  let vkey_json = open --raw $f_vkey_raw | from json
   if ($vkey_json.type | str contains "Extended") {
     ^cardano-cli latest key non-extended-key --extended-verification-key-file $f_vkey_raw --verification-key-file $f_vkey
   } else {
@@ -149,15 +146,18 @@ def derive-address [skey_file: string, --staking-key-path: string, --net-args: l
     ["--stake-verification-key-file", $f_stake_vkey]
   }
   ^cardano-cli latest address build --payment-verification-key-file $f_vkey ...$stake_args ...$net_args --out-file $f_addr
-  let address = (open --raw $f_addr | str trim)
+  let address = open --raw $f_addr | str trim
   rm --force $f_skey $f_vkey_raw $f_vkey $f_addr
   if not ($stake_args | is-empty) { rm --force ($stake_args | last) }
   $address
 }
 def query-utxos [address: string, --net-args: list<string>, --era: string]: nothing -> list<record> {
-  let data = (^cardano-cli $era query utxo --address $address --output-json ...$net_args | from json)
+  let data = (
+    ^cardano-cli $era query utxo --address $address --output-json ...$net_args
+    | from json
+  )
   if ($data | is-empty) { [] } else {
-    $data | transpose key value | each { |row| { txin: $row.key, lovelace: $row.value.value.lovelace } }
+    $data | transpose key value | each {|row| { txin: $row.key, lovelace: $row.value.value.lovelace } }
   }
 }
 # The key funding flows to and from, as a path with no extension; .addr and
@@ -168,13 +168,15 @@ def resolve-funding [funding_key?: string, environment?: string]: nothing -> rec
   } else {
     let env_name = if not ($environment | is-empty) {
       $environment
-    } else if ("ENV" in $env) {
+    } else if "ENV" in $env {
       $env.ENV
     } else {
       ""
     }
     if ($env_name | is-empty) {
-      error make --unspanned {msg: "No funding key. Pass --funding-key <path>, or --environment <env>, or set ENV."}
+      error make --unspanned {
+        msg: "No funding key. Pass --funding-key <path>, or --environment <env>, or set ENV."
+      }
     }
     $"secrets/envs/($env_name)/utxo-keys/rich-utxo"
   }
@@ -243,19 +245,19 @@ def preflight [key_path: string, --staking-key-path: string]: nothing -> record 
   report-tooling
   let skey_file = $"($key_path).skey"
   if not ($skey_file | path exists) {
-    error make --unspanned {
-      msg: $"Signing key not found: ($skey_file)"
-    }
+    error make --unspanned {msg: $"Signing key not found: ($skey_file)"}
   }
   let net = (net-args)
   let tip_json = try {
     ^cardano-cli query tip ...$net | from json
   } catch {
-    error make --unspanned {msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"}
+    error make --unspanned {
+      msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"
+    }
   }
   let era = era-group ($tip_json | get era)
   print $"  era group:   ($era)"
-  let sync_pct = ($tip_json | get syncProgress | into float)
+  let sync_pct = $tip_json | get syncProgress | into float
   if $sync_pct < 100.0 {
     error make --unspanned {
       msg: $"Node is only ($sync_pct)% synced. Wait for it to reach 100% before touching firehose funds."
@@ -284,7 +286,7 @@ def 'main status' [
     print $"\n(ansi red)No UTxO at this address. tx-firehose will exit on startup until it is funded.(ansi reset)"
     return
   }
-  let total = ($utxos | each { |u| $u.lovelace } | math sum)
+  let total = $utxos | each {|u| $u.lovelace } | math sum
   print $"\n  UTxOs: ($utxos | length)"
   for u in $utxos { print $"    ($u.txin)  (lovelace-to-ada $u.lovelace)" }
   print $"  Total: (lovelace-to-ada $total)"
@@ -316,9 +318,7 @@ def 'main fund' [
   print $"\n  Funding: ($funding.base)"
   let src_utxos = (query-utxos $funding.address --net-args $pre.net --era $pre.era)
   if ($src_utxos | is-empty) {
-    error make --unspanned {
-      msg: $"Funding address holds no UTxO: ($funding.base).addr"
-    }
+    error make --unspanned {msg: $"Funding address holds no UTxO: ($funding.base).addr"}
   }
   let inputs = (select-inputs $src_utxos $lovelace)
   let each_out = $lovelace // $utxo_count
@@ -334,8 +334,12 @@ def 'main fund' [
     $env.PWD | path join $"firehose-fund-($stamp).txsigned"
   }
   try {
-    let out_args = (1..$utxo_count | each { ["--tx-out" $"($pre.address)+($each_out)"] } | flatten)
-    let build_args = ($inputs | each { |u| ["--tx-in" $u.txin] } | flatten | append $out_args | append [
+    let out_args = (
+      1..$utxo_count
+      | each { ["--tx-out" $"($pre.address)+($each_out)"] }
+      | flatten
+    )
+    let build_args = ($inputs | each {|u| ["--tx-in" $u.txin] } | flatten | append $out_args | append [
       "--change-address"
       $funding.address
       "--witness-override"
@@ -347,9 +351,7 @@ def 'main fund' [
     ^cardano-cli $pre.era transaction sign --tx-body-file $f_tx_body --signing-key-file $f_skey --out-file $f_tx_signed
   } catch {|e|
     rm --force $f_skey $f_tx_body
-    error make --unspanned {
-      msg: $"Funding build failed: ($e.msg)"
-    }
+    error make --unspanned {msg: $"Funding build failed: ($e.msg)"}
   }
   rm --force $f_skey $f_tx_body
   submit-or-report $f_tx_signed $submit --era $pre.era --net-args $pre.net --label "Funded"
@@ -370,7 +372,7 @@ def 'main defund' [
     print $"\n(ansi yellow)Nothing to sweep, the address holds no UTxO.(ansi reset)"
     return
   }
-  let total = ($utxos | each { |u| $u.lovelace } | math sum)
+  let total = $utxos | each {|u| $u.lovelace } | math sum
   print $"\n  Sweeping ($utxos | length) UTxOs, (lovelace-to-ada $total) less fee"
   for u in $utxos { print $"    ($u.txin)  (lovelace-to-ada $u.lovelace)" }
   print $"  To: ($dest.address)"
@@ -385,7 +387,7 @@ def 'main defund' [
     $env.PWD | path join $"firehose-defund-($stamp).txsigned"
   }
   try {
-    let build_args = ($utxos | each { |u| ["--tx-in" $u.txin] } | flatten | append [
+    let build_args = ($utxos | each {|u| ["--tx-in" $u.txin] } | flatten | append [
       "--change-address"
       $dest.address
       "--witness-override"
@@ -397,9 +399,7 @@ def 'main defund' [
     ^cardano-cli $pre.era transaction sign --tx-body-file $f_tx_body --signing-key-file $f_skey --out-file $f_tx_signed
   } catch {|e|
     rm --force $f_skey $f_tx_body
-    error make --unspanned {
-      msg: $"Sweep build failed: ($e.msg)"
-    }
+    error make --unspanned {msg: $"Sweep build failed: ($e.msg)"}
   }
   rm --force $f_skey $f_tx_body
   submit-or-report $f_tx_signed $submit --era $pre.era --net-args $pre.net --label "Swept"

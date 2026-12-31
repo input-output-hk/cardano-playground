@@ -73,8 +73,18 @@ cat "$TEST_ROOT/key.vkey"
         assert ($calls | str contains '--invalid-hereafter 43300')
         assert ($calls | str contains '--witness-override 2')
         assert ($result.stdout | str contains 'debug transaction view --tx-file')
-        assert (($calls | lines | where {|line| $line | str starts-with 'key verification-key' } | length) == 2)
-        assert equal ($calls | str contains '--drep-metadata-url https://example.org/drep.json --drep-metadata-hash 0123456789abcdef') ($scenario in [success, leios])
+        assert (
+          (
+            $calls
+            | lines
+            | where {|line| $line | str starts-with 'key verification-key' }
+            | length
+          ) == 2
+        )
+        assert equal (
+          $calls
+          | str contains '--drep-metadata-url https://example.org/drep.json --drep-metadata-hash 0123456789abcdef'
+        ) ($scenario in [success, leios])
       }
       if $scenario == 'leios' {
         assert ($result.stderr | str contains 'shortened to 1hr 30min')
@@ -84,7 +94,10 @@ cat "$TEST_ROOT/key.vkey"
         assert (not ($calls | str contains 'conway'))
         assert ($calls | str contains 'dijkstra governance drep update-certificate')
         assert ($calls | str contains 'dijkstra transaction build --testnet-magic 164')
-        assert ($result.stdout | str contains 'leios-cli dijkstra transaction submit --testnet-magic 164')
+        assert (
+          $result.stdout
+          | str contains 'leios-cli dijkstra transaction submit --testnet-magic 164'
+        )
       }
       if $scenario in [horizon-error, horizon-exhausted] {
         assert (not ($calls | str contains 'transaction build'))
@@ -97,8 +110,6 @@ cat "$TEST_ROOT/key.vkey"
     rm --recursive --force $root
   } catch {|err|
     rm --recursive --force $root
-    error make {
-      msg: $err.msg
-    }
+    error make {msg: $err.msg}
   }
 }

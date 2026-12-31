@@ -1416,9 +1416,9 @@ in
       leiosLogging = {
         # Leios debug traces exceed journald's burst limit, dropping events
         # needed for peer diagnostics and the derived Alloy streams.
-        services.journald = {
-          rateLimitInterval = "0";
-          rateLimitBurst = 0;
+        services.journald.settings.Journal = {
+          RateLimitIntervalSec = "0";
+          RateLimitBurst = 0;
         };
 
         imports = [nixosModules.leios-alloy-logs];

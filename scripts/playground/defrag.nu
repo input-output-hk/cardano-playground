@@ -47,11 +47,9 @@ def sops-config [file: string] {
   }
   loop {
     if ($"($dir)/.sops.yaml" | path exists) { return $"($dir)/.sops.yaml" }
-    let parent = ($dir | path dirname)
+    let parent = $dir | path dirname
     if $parent == $dir {
-      error make --unspanned {
-        msg: $"No .sops.yaml found above ($file)"
-      }
+      error make --unspanned {msg: $"No .sops.yaml found above ($file)"}
     }
     $dir = $parent
   }
@@ -62,8 +60,8 @@ def sops-decrypt [file: string] {
 }
 # ─── Display helpers ──────────────────────────────────────────────────────────
 def comma-sep [n: int] {
-  let chars = ($n | into string | split chars)
-  let len = ($chars | length)
+  let chars = $n | into string | split chars
+  let len = $chars | length
   if $len <= 3 { return ($chars | str join) }
   mut result = ""
   for i in 0..<$len {
@@ -78,16 +76,18 @@ def comma-sep [n: int] {
 def lovelace-to-ada [lovelace: int] {
   let whole = ($lovelace // 1_000_000)
   let frac = ($lovelace mod 1_000_000)
-  let frac_padded = ($frac | into string | fill --width 6 --character '0' --alignment right)
+  let frac_padded = $frac | into string | fill --width 6 --character '0' --alignment right
   $"(comma-sep $whole).($frac_padded) ADA"
 }
 # ─── Network helpers ──────────────────────────────────────────────────────────
 # Expected TESTNET_MAGIC for known environments
-def expected-magic [environment: string] { match $environment {
-  "preview" => "2"
-  "preprod" => "1"
-  _ => null
-} }
+def expected-magic [environment: string] {
+  match $environment {
+    preview => "2"
+    preprod => "1"
+    _ => null
+  }
+}
 # Sanity-check that TESTNET_MAGIC and CARDANO_NODE_NETWORK_ID match the environment
 def check-network [environment: string] {
   let expected = (expected-magic $environment)
@@ -101,13 +101,10 @@ def check-network [environment: string] {
   }
 }
 def net-args [] {
-  if ("TESTNET_MAGIC" not-in $env) {
+  if "TESTNET_MAGIC" not-in $env {
     error make --unspanned {msg: "TESTNET_MAGIC is not set. Are you inside the playground devShell?"}
   }
-  [
-    "--testnet-magic"
-    $env.TESTNET_MAGIC
-  ]
+  ["--testnet-magic" $env.TESTNET_MAGIC]
 }
 # ─── Tooling resolution ───────────────────────────────────────────────────────
 # leios-pin.sh and node-local-pin.sh prepend a symlink dir to PATH, but a
@@ -148,7 +145,9 @@ def era-group [tip_era: string]: nothing -> string {
 def report-tooling [] {
   let cli = which cardano-cli | get --optional path.0
   if ($cli | is-empty) {
-    error make --unspanned {msg: "cardano-cli not found on PATH. Are you inside the playground devShell?"}
+    error make --unspanned {
+      msg: "cardano-cli not found on PATH. Are you inside the playground devShell?"
+    }
   }
   print $"  cardano-cli: ($cli)"
   print $"  version:     (^cardano-cli --version | lines | first | str trim)"
@@ -179,13 +178,10 @@ def confirm-and-submit [tx_file: string, net_args: list<string>, --era: string] 
 }
 # Consolidate every utxo in the list into a single change output.
 def build-args [utxos: list<record>, out_file: string, --address: string]: nothing -> list<string> {
-  $utxos | each { |u| ["--tx-in" $u.txin] } | flatten | append [
-    "--change-address"
-    $address
-    "--witness-override"
-    "1"
-    "--out-file"
-    $out_file
+  $utxos | each {|u| ["--tx-in" $u.txin] } | flatten | append [
+    "--change-address" $address
+    "--witness-override" "1"
+    "--out-file" $out_file
   ]
 }
 # The tx body is a short-lived temp file; the signed tx lands in out_file.
@@ -225,9 +221,7 @@ def main [
   check-network $environment
   let skey_file = $"($key_path).skey"
   if not ($skey_file | path exists) {
-    error make --unspanned {
-      msg: $"Signing key not found: ($skey_file)"
-    }
+    error make --unspanned {msg: $"Signing key not found: ($skey_file)"}
   }
   let net = (net-args)
   # Verify node is reachable and fully synced before doing any work
@@ -235,13 +229,15 @@ def main [
   let tip_json = try {
     ^cardano-cli query tip ...$net | from json
   } catch {
-    error make --unspanned {msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"}
+    error make --unspanned {
+      msg: "Cannot connect to cardano-node. Is the node running and CARDANO_NODE_SOCKET_PATH set correctly?"
+    }
   }
   print ($tip_json | to json --indent 2)
   # Match the node's era rather than assuming `latest`
   let era = era-group ($tip_json | get era)
   print $"  era group:   ($era)"
-  let sync_pct = ($tip_json | get syncProgress | into float)
+  let sync_pct = $tip_json | get syncProgress | into float
   if $sync_pct < 100.0 {
     error make --unspanned {
       msg: $"Node is only ($sync_pct)% synced. Wait for it to reach 100% before defragmenting."
@@ -257,33 +253,44 @@ def main [
   $skey_content | save --force $f_skey
   ^cardano-cli latest key verification-key --signing-key-file $f_skey --verification-key-file $f_vkey_raw
   # Convert to non-extended verification key if needed for address building
-  let vkey_json = (open --raw $f_vkey_raw | from json)
+  let vkey_json = open --raw $f_vkey_raw | from json
   if ($vkey_json.type | str contains "Extended") {
     ^cardano-cli latest key non-extended-key --extended-verification-key-file $f_vkey_raw --verification-key-file $f_vkey
   } else {
     cp $f_vkey_raw $f_vkey
   }
   ^cardano-cli latest address build --payment-verification-key-file $f_vkey ...$net --out-file $f_addr
-  let address = (open --raw $f_addr | str trim)
+  let address = open --raw $f_addr | str trim
   rm --force $f_vkey_raw $f_vkey $f_addr
   print $"  Address: ($address)"
   # Query UTxOs
   print $"\nQuerying UTxOs..."
-  let all_data = (^cardano-cli $era query utxo --address $address --output-json ...$net | from json)
+  let all_data = (
+    ^cardano-cli $era query utxo --address $address --output-json ...$net
+    | from json
+  )
   let all_utxos = if ($all_data | is-empty) { [] } else {
     $all_data | transpose key value
   }
   # Lovelace-only UTxOs
-  let lovelace_utxos = ($all_utxos | where { |row| ($row.value.value | columns | length) == 1 } | each { |row| { txin: $row.key, lovelace: $row.value.value.lovelace } })
-  let lovelace_count = ($lovelace_utxos | length)
+  let lovelace_utxos = (
+    $all_utxos
+    | where {|row| ($row.value.value | columns | length) == 1 }
+    | each {|row| { txin: $row.key, lovelace: $row.value.value.lovelace } }
+  )
+  let lovelace_count = $lovelace_utxos | length
   let total_lovelace = if ($lovelace_utxos | is-empty) { 0 } else {
-    $lovelace_utxos | each { |u| $u.lovelace } | math sum
+    $lovelace_utxos | each {|u| $u.lovelace } | math sum
   }
   # Native-token-bearing UTxOs
-  let token_utxos = ($all_utxos | where { |row| ($row.value.value | columns | length) > 1 } | each { |row| { txin: $row.key, lovelace: $row.value.value.lovelace } })
-  let token_count = ($token_utxos | length)
+  let token_utxos = (
+    $all_utxos
+    | where {|row| ($row.value.value | columns | length) > 1 }
+    | each {|row| { txin: $row.key, lovelace: $row.value.value.lovelace } }
+  )
+  let token_count = $token_utxos | length
   let total_token_lovelace = if ($token_utxos | is-empty) { 0 } else {
-    $token_utxos | each { |u| $u.lovelace } | math sum
+    $token_utxos | each {|u| $u.lovelace } | math sum
   }
   print $"  Lovelace-only UTxOs: ($lovelace_count)  \((lovelace-to-ada $total_lovelace)\)"
   print $"  Native token UTxOs:  ($token_count)  \((lovelace-to-ada $total_token_lovelace)\)"
@@ -327,9 +334,7 @@ def main [
       build-and-sign $lovelace_utxos $f_tx_signed --address $address --skey-file $f_skey --net-args $net --era $era
     } catch {|e|
       rm --force $f_skey
-      error make --unspanned {
-        msg: $"Pass 1 build failed: ($e.msg)"
-      }
+      error make --unspanned {msg: $"Pass 1 build failed: ($e.msg)"}
     }
     if not $submit {
       report-unsubmitted $f_tx_signed $net --era $era
@@ -357,9 +362,7 @@ def main [
       build-and-sign $token_utxos $f_tx_signed --address $address --skey-file $f_skey --net-args $net --era $era
     } catch {|e|
       rm --force $f_skey
-      error make --unspanned {
-        msg: $"Pass 2 build failed: ($e.msg)"
-      }
+      error make --unspanned {msg: $"Pass 2 build failed: ($e.msg)"}
     }
     if not $submit {
       report-unsubmitted $f_tx_signed $net --era $era

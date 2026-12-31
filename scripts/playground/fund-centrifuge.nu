@@ -49,14 +49,16 @@ def 'main resume' [
   }
   let payments = open ($dir | path join 'payments.json')
   let files = glob ($dir | path join '*.txsigned') | sort --natural
-  let expected = (($payments | length) / 100 | math ceil | into int)
+  let expected = ($payments | length) / 100 | math ceil | into int
   if $expected == 0 or ($files | length) != $expected {
-    error make {msg: 'Incomplete recovery directory: signed batch count does not match payments.json.'}
+    error make {
+      msg: 'Incomplete recovery directory: signed batch count does not match payments.json.'
+    }
   }
   log info 'Checking saved transaction chain'
   let chain = $files | enumerate | each {|item|
     let start = $item.index * 100
-    let end = ([($start + 99) (($payments | length) - 1)] | math min)
+    let end = [($start + 99) (($payments | length) - 1)] | math min
     if ($item.item | path basename) != $'tx-payments-($start)-($end).txsigned' {
       error make {msg: 'Missing or unexpected batch filename in recovery directory.'}
     }
@@ -78,14 +80,14 @@ def 'main resume' [
       error make {msg: 'Saved transactions are not a contiguous change-output chain.'}
     }
   }
-  let inputs = [
-    $chain.0.input
-  ] | append $chain.change
+  let inputs = [$chain.0.input] | append $chain.change
   let args = $inputs | each {|txin| ['--tx-in' $txin]} | flatten
   let utxos = ^cardano-cli latest query utxo --testnet-magic $testnet_magic ...$args --output-json | from json
   let present = $inputs | enumerate | where {|i| $i.item in ($utxos | columns)}
   if ($present | length) != 1 {
-    error make {msg: 'Cannot locate exactly one unspent chain frontier. Check node sync, network, competing spends and pending transactions; no transactions submitted.'}
+    error make {
+      msg: 'Cannot locate exactly one unspent chain frontier. Check node sync, network, competing spends and pending transactions; no transactions submitted.'
+    }
   }
   let completed = $present.0.index
   let remaining = $chain | skip $completed
@@ -100,7 +102,9 @@ def 'main resume' [
   }
   let tip = ^cardano-cli latest query tip --testnet-magic $testnet_magic | from json
   if ($remaining | any {|tx| $tx.expiry != null and $tip.slot >= $tx.expiry}) {
-    error make {msg: 'Remaining signed transactions have expired. Reconcile the confirmed shortfall and rebuild only that amount.'}
+    error make {
+      msg: 'Remaining signed transactions have expired. Reconcile the confirmed shortfall and rebuild only that amount.'
+    }
   }
   if $dry_run { return }
   log info 'Keep other spending jobs stopped and allow pending funding transactions to settle before resuming.'
@@ -110,7 +114,11 @@ def 'main resume' [
       log info $'Submitting ($item.item.file)'
       ^cardano-cli latest transaction submit --testnet-magic $testnet_magic --tx-file $item.item.file
       if (($item.index + 1) mod $confirm_every == 0) or ($item.index + 1 == ($remaining | length)) {
-        wait-for-change $item.item.file $testnet_magic $confirmation_timeout
+        (wait-for-change
+          $item.item.file
+          $testnet_magic
+          $confirmation_timeout
+        )
       }
     }
   } catch {|err|
@@ -167,7 +175,9 @@ def 'main send-funds' [
   {testnet_magic: $testnet_magic} | save ($tmp | path join 'run.json')
   try {
     log info 'Building transactions'
-    maybe-decrypt $funding_signing_key_secret | (^$'($starting_dir)/scripts/distribute.py' --testnet-magic $testnet_magic --signing-key-file /dev/stdin --address $funding_address --payments-json $'($tmp)/payments.json')
+    maybe-decrypt $funding_signing_key_secret | (
+      ^$'($starting_dir)/scripts/distribute.py' --testnet-magic $testnet_magic --signing-key-file /dev/stdin --address $funding_address --payments-json $'($tmp)/payments.json'
+    )
     log info $'Transactions built are in ($tmp)'
     if (input 'Submit transactions? (y/N) ') != y {
       # Preserve the signed chain for the resume command, without signing keys.
@@ -178,11 +188,11 @@ def 'main send-funds' [
       mv $'($tmp)/run.json' $recovery
       let signed_files = (glob $'($tmp)/*.txsigned')
       if ($signed_files | length) > 0 {
-        $signed_files | each { |f| mv $f $recovery }
+        $signed_files | each {|f| mv $f $recovery }
       }
       let body_files = (glob $'($tmp)/*.txbody')
       if ($body_files | length) > 0 {
-        $body_files | each { |f| mv $f $recovery }
+        $body_files | each {|f| mv $f $recovery }
       }
       log info $'Unsent transactions preserved in (ansi yellow)($recovery)(ansi reset)'
       log info $'Resume: scripts/playground/fund-centrifuge.nu resume "($recovery)" --testnet-magic ($testnet_magic)'
